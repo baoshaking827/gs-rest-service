@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>研读 · 问答笔记</title>
+  <link rel="stylesheet" href="chat.css">
+  <script src="chat.js" defer></script>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M3 6l13 5 13-5v19l-13 4-13-4zM16 11v18M3 12l13 5 13-5M3 18l13 5 13-5"/>
+      </svg>研读
+    </div>
+    <button id="new">＋　新建对话</button>
+    <h2>最近对话</h2>
+    <nav aria-label="历史对话"></nav>
+    <button id="more" hidden>更多对话</button>
+    <footer>问答笔记　/　v0.2.0</footer>
+  </aside>
+  <main>
+    <header>
+      <button id="menu" aria-label="显示或隐藏历史对话">☰</button>
+      <strong id="title">新对话</strong>
+      <span id="mode">连接中</span>
+      <button id="delete" hidden>删除对话</button>
+    </header>
+    <section id="scroll">
+      <div id="intro">
+        <svg width="96" height="82" viewBox="0 0 96 82" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="47" cy="40" r="36" fill="#e0f0ea"/>
+          <g stroke="#176b5a" stroke-width="2.5">
+            <rect x="22" y="18" width="40" height="49" rx="5" transform="rotate(-12 42 42)" fill="#99d5bd"/>
+            <path d="M35 12h37a4 4 0 0 1 4 4v35a4 4 0 0 1-4 4H58L43 66V55h-8a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4Z" fill="white"/>
+            <path d="M42 25h22M42 33h22M42 41h12"/>
+          </g>
+          <path d="M78 1q1 10 11 11-10 1-11 11-1-10-11-11 10-1 11-11" fill="#e8a240"/>
+        </svg>
+        <h1>今天想研究什么？</h1>
+        <p id="hint"></p>
+        <div id="samples">
+          <button>什么是信噪比？</button>
+          <button>数据库索引为什么能加速查询？</button>
+          <button>如何判断论文的实验是否可靠？</button>
+        </div>
+      </div>
+      <button id="older" hidden>查看更早的消息</button>
+      <div id="turns" aria-live="polite"></div>
+    </section>
+    <div class="bottom">
+      <p id="notice" role="status"></p>
+      <form>
+        <textarea rows="2" aria-label="问题" placeholder="输入你的问题…" maxlength="4000" required></textarea>
+        <button id="send" disabled>发送 ↑</button>
+      </form>
+      <small>Enter 发送 · Shift + Enter 换行 · 自动保存对话 · 每次仅发送本轮问题</small>
+    </div>
+  </main>
+</body>
+</html>
