@@ -52,3 +52,11 @@ small{display:block;font-size:12px;margin-top:10px}
   #samples{margin-top:15px}
   #samples button{font-size:13px}
 }
+.shelf,.mobileShelf{color:inherit;text-decoration:none;font-size:14px}
+.shelf{margin-top:25px;padding:10px 12px;border:1px solid #ffffff42;border-radius:9px;text-align:center}
+.shelf:hover{background:#2a564f}
+.shelf+#new{margin-top:12px}
+.mobileShelf{display:none}
+@media(max-width:720px){
+  .mobileShelf{display:block;white-space:nowrap;color:#176b5a;font-size:13px}
+}

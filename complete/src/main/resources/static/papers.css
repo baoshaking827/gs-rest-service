@@ -1,0 +1,48 @@
+aside{flex-shrink:0}
+header a,.bar a{margin-left:auto;text-decoration:none;color:#176b5a;font-size:14px;white-space:nowrap}
+a:hover{text-decoration:underline}
+nav button{display:flex;align-items:center;gap:10px}
+nav span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+nav small{margin:0 0 0 auto;color:#c1dbd2}
+nav button[aria-current=true]{box-shadow:inset 3px 0 #a3e9c9}
+#workspace{overflow-y:auto;padding:32px 5%;flex:1}
+.tools,#results{width:min(100%,860px);margin:auto}
+.scope,.bar{display:flex;align-items:center;gap:12px}
+#scope,.bar strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#scope{font-size:18px;font-weight:bold}
+form{padding:9px 10px 9px 19px;align-items:center;margin-top:14px;border-radius:14px}
+form svg{color:#63847c}
+#query{min-width:0;flex:1;border:0;outline:none;font:inherit;background:none;color:#123e38}
+#status{font-size:13px;margin:14px 0 18px;color:#56726b;overflow-wrap:anywhere}
+#status.error{color:#a43f24}
+#start{text-align:center;margin:6vh auto 0;color:#1e4e46}
+#start h1{font-size:24px}
+#guide{color:#59736b;font-size:14px}
+#first{background:#176b5a;color:white;padding:10px 20px;margin-top:8px}
+.hit{display:block;width:100%;padding:19px 23px;background:white;text-align:left;border-radius:14px;
+  border:1px solid #dce5df;margin-bottom:13px;overflow-wrap:anywhere}
+.hit:hover:not(:disabled){background:#f8fffb;border-color:#6abc9f}
+.meta{display:flex;align-items:center;gap:12px;color:#176b5a;font-size:14px}
+.meta b{min-width:0}
+.meta span{margin-left:auto;white-space:nowrap;font-size:13px;background:#e7f5ed;padding:3px 10px;border-radius:8px}
+.excerpt{display:block;margin-top:10px;color:#294440;line-height:1.75}
+mark{background:#ffe7a9;color:inherit}
+#mobileUpload{display:none}
+dialog{border:0;border-radius:16px;padding:0;width:min(96vw,960px);height:92dvh;max-height:96dvh;color:inherit}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#102e2bac}
+.bar{padding:8px 18px}
+.sheet{flex:1;overflow:auto;background:#e6ebe8;padding:15px;text-align:center}
+.sheet img{max-width:100%;box-shadow:0 2px 6px #11392830}
+.pager{justify-content:center;font-size:14px}
+@media(max-width:720px){
+  #workspace{padding:18px 14px}
+  #mobileUpload{display:block;margin-left:auto;color:#176b5a;font-size:14px;white-space:nowrap}
+  #scope{font-size:16px}
+  form{padding:7px 8px 7px 13px}
+  .hit{padding:14px}
+  .sheet{padding:3px}
+  .bar{padding:5px 10px;gap:6px;font-size:13px}
+  .bar a{font-size:12px}
+  dialog{width:100%;height:96dvh}
+}
