@@ -5,7 +5,7 @@ plugins {
 }
 
 group = 'com.example'
-version = '0.0.1-SNAPSHOT'
+version = '0.2.0'
 
 java {
   toolchain {
@@ -18,6 +18,9 @@ repositories {
 }
 
 dependencies {
+  implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+  runtimeOnly 'com.h2database:h2'
+  runtimeOnly 'com.mysql:mysql-connector-j'
   implementation 'org.springframework.ai:spring-ai-client-chat:2.0.4'
   implementation 'org.springframework.ai:spring-ai-openai:2.0.4'
   implementation 'org.springframework.boot:spring-boot-starter-webmvc'

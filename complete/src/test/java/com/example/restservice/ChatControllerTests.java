@@ -20,7 +20,7 @@ class ChatControllerTests {
   @Test
   void shouldEchoChineseMessage() {
     client.post().uri("/api/chat").contentType(MediaType.APPLICATION_JSON)
-        .body(new ChatController.ChatRequest("你好"))
+        .body(new ChatController.ChatRequest("你好", null))
         .exchange().expectStatus().isOk()
         .expectBody().jsonPath("$.answer").isEqualTo("收到：你好");
   }
@@ -28,7 +28,7 @@ class ChatControllerTests {
   @Test
   void shouldRejectBlankMessage() {
     client.post().uri("/api/chat").contentType(MediaType.APPLICATION_JSON)
-        .body(new ChatController.ChatRequest("   "))
+        .body(new ChatController.ChatRequest("   ", null))
         .exchange().expectStatus().isBadRequest();
   }
 
