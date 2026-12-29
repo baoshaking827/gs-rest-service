@@ -1,6 +1,43 @@
-# 研读 · 问答笔记 v0.2.0
+# 研读 · 论文检索与问答笔记 v0.3.0
 
-从 [Spring 官方 REST 示例](https://github.com/spring-guides/gs-rest-service) 扩展的单用户 Java 后端练习。本版可以在浏览器中创建对话、追加问答、回看和删除记录。默认本地回显，启用 ai 后才会请求模型。界面保存历史记录，模型每次只收到本轮问题。论文上传、检索和页码引用见 [下一步与完工标准](ROADMAP.md)。
+基于 [Spring REST 示例](https://github.com/spring-guides/gs-rest-service) 的单用户 Java 项目。可以导入论文、按问题查原文并定位文件页。问答笔记保留本地回显和历史记录。论文检索独立运行，无需模型密钥。
+
+## 检索论文
+
+1. 按下方步骤启动。用 Edge 进入 [论文检索](http://127.0.0.1:18087/papers.html)，也可以从问答笔记侧栏进入。窄屏点左上角菜单切换论文。
+2. 点“导入 PDF”选择本机可信文件。限单文件 12 MiB、1 至 200 页、最多 100 万个 UTF-16 单元和 10 万条词页关联。空文件、加密文件、损坏文件和没有可检索文字的扫描件会提示原因。没有 OCR。
+3. 在“全部论文”或单篇范围内用原文语言输入问题。试用 [MobileNets](https://arxiv.org/abs/1704.04861) 的 `width multiplier thin a network uniformly`。点第一条片段，核对 PDF 文件第 4 页，可前后翻页或打开原件。
+4. 重复导入相同字节的文件将复用首次导入的名称和索引。重启后，原件和页码仍在数据库中。
+
+| 请求 | 行为 |
+| --- | --- |
+| POST /api/papers | multipart 字段 file，返回 paper 和 duplicate |
+| GET /api/papers | 按导入时间倒序列出论文元数据 |
+| GET /api/papers/search?q=...&paperId=... | q 为 1 至 300 个 UTF-16 单元，paperId 可省略，最多返回 8 张候选页的片段 |
+| GET /api/papers/{id}/pages/{page} | 从 1 开始的文件页，按需生成 PNG 预览 |
+| GET /api/papers/{id}/pdf | 返回原始 PDF，浏览器可在链接后加 `#page=4` |
+
+在放有 MobileNet.pdf 的目录运行以下 PowerShell 7 命令。最后一行给出可以在 Edge 打开的地址。
+
+```powershell
+$base = 'http://127.0.0.1:18087/api/papers'
+$file = Get-Item .\MobileNet.pdf
+$r = Invoke-RestMethod $base -Method Post -Form @{file=$file}
+$r.duplicate
+$q = [uri]::EscapeDataString('width multiplier thin a network uniformly')
+$hits = Invoke-RestMethod "$($base)/search?q=$q"
+$hits[0] | Format-List fileName, page, snippet, matches
+$url = "$base/$($hits[0].id)/pdf#page=$($hits[0].page)"
+$url
+```
+
+### 实现与边界
+
+[PaperService](src/main/java/com/example/restservice/PaperService.java) 用 SHA-256 标识文件，先查重，再通过 [Apache PDFBox 3.0.8](https://pdfbox.apache.org/download.html) 逐页抽取文字，保留空白页位置。解析完成后，[PaperRepository](src/main/java/com/example/restservice/PaperRepository.java) 在一个事务内写入 paper、paper_page、paper_term。三张表由 [schema.sql](src/main/resources/schema.sql) 增量创建，原聊天表不变。
+
+[PaperSearch](src/main/java/com/example/restservice/PaperSearch.java) 将连续汉字拆成相邻双字词，英文数字串按小写匹配，过滤常见虚词。用倒排索引定位候选页，优先返回 220 个 UTF-16 单元窗口内命中不同问题词最多、跨度最短的片段。并列按文件名、文件标识和页码排序。没有匹配就返回空列表。不会翻译、理解同义词或向模型发送论文。跨栏文本、公式与少数字形可能有提取误差，须对照原页。
+
+仅供单用户小型本机论文库使用。候选页在内存中排序，PDF 解析没有独立沙箱。原件与文本以明文保留在本机库，目前没有删除论文的界面。请只导入你有权使用的可信文件，保护数据库，升级前停服备份。
 
 ## 本地运行
 
@@ -63,6 +100,16 @@ $env:CHAT_MYSQL_PASSWORD = Read-Host '数据库密码' -MaskInput
 
 ## 验证范围
 
-Maven 测试共 13 项。除原有问候、聊天和本地模拟模型测试外，HistoryTests 和 FailedReplyTests 覆盖会话分离、游标分页、删除、参数边界和回复失败。还通过 Edge 测试了文件库重启恢复和窄屏删除。MySQL 配置及真实模型调用尚未联调。
+使用 JDK 21 和 Maven Wrapper 运行 `.\mvnw.cmd test`。原 13 项和 [PaperTests](src/test/java/com/example/restservice/PaperTests.java) 的 10 项测试均通过。单跑 `.\mvnw.cmd test "-Dtest=PaperTests"` 会在独立的 H2 内存库生成测试文件，无需下载论文。
 
-想读懂代码，可以从 [第二周实操和验收清单](ROADMAP.md) 开始。
+使用 Windows、JDK 21、隔离 H2 文件库和无头 Edge 159 实测。先独立核对 PDF 页码，再在同一个库内查询，点击首条片段。表中预期和实测均指文件页。
+
+| 测试论文 | 原始问题 | 核对短语 | 预期 / 实测 |
+| --- | --- | --- | --- |
+| [ResNet](https://arxiv.org/pdf/1512.03385) | How is the shorter side sampled for scale augmentation? | scale augmentation | 4 / 4 |
+| [MobileNet](https://arxiv.org/pdf/1704.04861) | How does the width multiplier thin a network uniformly? | width multiplier | 4 / 4 |
+| [YOLO](https://arxiv.org/pdf/1506.02640) | Why use sum-squared error in the output of the model? | sum-squared error | 3 / 3 |
+
+导入三篇后共 31 页、8,667 条词页关联。实测同一 PDF 换名不会重复导入，超限请求返回 413，空文件、伪文件、截断 PDF 和无文字图形 PDF 返回 400。已检查桌面和 390 像素窄屏、单篇筛选、原件字节、点击预览、前后翻页、空结果、服务重启后恢复三篇论文和两轮聊天。用独立 PDF 渲染器逐页对比，三个预览均最接近目标页。个别字体出现 Unicode 映射警告。三个例题仅用于功能冒烟测试，不能推断一般检索准确率。
+
+本次没有联调真实 MySQL、在线模型或运行 Gradle 构建。学习顺序与后续目标见 [项目路线图](ROADMAP.md)。
