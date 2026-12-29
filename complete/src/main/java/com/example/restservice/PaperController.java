@@ -1,0 +1,64 @@
+package com.example.restservice;
+
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/api/papers")
+public class PaperController {
+  private final PaperService service;
+  private final PaperRepository papers;
+  private final PaperSearch search;
+
+  public PaperController(PaperService service, PaperRepository papers, PaperSearch search) {
+    this.service = service;
+    this.papers = papers;
+    this.search = search;
+  }
+
+  @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+  public PaperService.ImportResult upload(@RequestParam MultipartFile file) {
+    return service.upload(file);
+  }
+
+  @GetMapping
+  public List<PaperRepository.Paper> list() {
+    return papers.list();
+  }
+
+  @GetMapping("/search")
+  public List<PaperSearch.Hit> search(@RequestParam String q, @RequestParam(required = false) String paperId) {
+    return search.search(q, paperId);
+  }
+
+  @GetMapping("/{id}/pdf")
+  public ResponseEntity<byte[]> pdf(@PathVariable String id) {
+    return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).cacheControl(CacheControl.noStore())
+        .header("X-Content-Type-Options", "nosniff").header("Content-Disposition", "inline; filename=paper.pdf")
+        .body(service.original(id));
+  }
+
+  @GetMapping("/{id}/pages/{page}")
+  public ResponseEntity<byte[]> preview(@PathVariable String id, @PathVariable int page) {
+    return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).cacheControl(CacheControl.noStore())
+        .body(service.preview(id, page));
+  }
+
+  @ExceptionHandler(ResponseStatusException.class)
+  public ResponseEntity<Map<String, String>> error(ResponseStatusException e) {
+    return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", e.getReason()));
+  }
+}

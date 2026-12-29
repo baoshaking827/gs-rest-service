@@ -10,7 +10,7 @@
   </parent>
   <groupId>com.example</groupId>
   <artifactId>rest-service-complete</artifactId>
-  <version>0.2.0</version>
+  <version>0.3.0</version>
   <name>rest-service-complete</name>
   <description>Demo project for Spring Boot</description>
   <properties>
@@ -18,6 +18,11 @@
     <spring-ai.version>2.0.4</spring-ai.version>
   </properties>
   <dependencies>
+    <dependency>
+      <groupId>org.apache.pdfbox</groupId>
+      <artifactId>pdfbox</artifactId>
+      <version>3.0.8</version>
+    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-jdbc</artifactId>
