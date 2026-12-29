@@ -127,6 +127,16 @@ class PaperTests {
   }
 
   @Test
+  void acceptsGenericMultipartTypesOnlyForActualPdfs() throws Exception {
+    for (String type : new String[]{null, "application/octet-stream"}) {
+      var valid = new MockMultipartFile("file", "model.pdf", type, pdf(false, "detector"));
+      assertEquals(1, service.upload(valid).paper().pageCount());
+      var fake = new MockMultipartFile("file", "fake.pdf", type, new byte[]{1});
+      assertThrows(ResponseStatusException.class, () -> service.upload(fake));
+    }
+  }
+
+  @Test
   void limitsBytesAndPages() throws Exception {
     assertEquals(413, assertThrows(ResponseStatusException.class,
         () -> service.upload(upload("big.pdf", new byte[12 * 1024 * 1024 + 1]))).getStatusCode().value());

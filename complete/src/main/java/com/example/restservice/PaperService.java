@@ -42,8 +42,11 @@ public class PaperService {
     if (file.getSize() > 12 * 1024 * 1024) {
       throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "PDF 不能超过 12 MB。");
     }
-    if (name == null || !name.toLowerCase(Locale.ROOT).endsWith(".pdf")
-        || !"application/pdf".equalsIgnoreCase(file.getContentType())) {
+    // PowerShell and some file pickers send a generic type. Always check signature and parse below.
+    String type = file.getContentType();
+    boolean supported = type == null || "application/pdf".equalsIgnoreCase(type)
+        || "application/octet-stream".equalsIgnoreCase(type);
+    if (!supported || name == null || !name.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
       throw invalid("请选择 .pdf 格式的文件。");
     }
     name = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1).strip();
