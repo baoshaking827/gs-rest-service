@@ -60,6 +60,10 @@ public class PaperRepository {
     }
   }
 
+  public boolean delete(String id) {
+    return jdbc.update("DELETE FROM paper WHERE id = ?", id) == 1;
+  }
+
   public List<Source> candidates(Set<String> terms, String paperId) {
     List<Object> args = new ArrayList<>();
     terms.forEach(term -> args.add(term.getBytes(StandardCharsets.UTF_8)));

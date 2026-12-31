@@ -39,3 +39,17 @@ CREATE TABLE IF NOT EXISTS paper_term (
     INDEX terms_by_page (paper_id, page_no),
     FOREIGN KEY (paper_id, page_no) REFERENCES paper_page(paper_id, page_no) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS paper_answer (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    paper_id CHAR(64) NOT NULL,
+    page_no INT NOT NULL,
+    question VARCHAR(300) NOT NULL,
+    keywords VARCHAR(300) NOT NULL,
+    answer TEXT NOT NULL,
+    excerpt TEXT NOT NULL,
+    answer_mode VARCHAR(12) NOT NULL,
+    created_at BIGINT NOT NULL,
+    INDEX answers_by_paper (paper_id, id),
+    FOREIGN KEY (paper_id, page_no) REFERENCES paper_page(paper_id, page_no) ON DELETE CASCADE
+);

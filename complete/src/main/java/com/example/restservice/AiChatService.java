@@ -15,7 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @Profile("ai")
-public class AiChatService implements ChatService {
+public class AiChatService implements ChatService, PaperAnswerModel {
 
   private final ChatClient client;
 
@@ -31,9 +31,19 @@ public class AiChatService implements ChatService {
 
   @Override
   public String reply(String message) {
+    return complete(client.prompt(message));
+  }
+
+  @Override
+  public String generate(String instructions, String evidence) {
+    var options = OpenAiChatOptions.builder().temperature(0.0).maxCompletionTokens(384);
+    return complete(client.prompt().options(options).system(instructions).user(evidence));
+  }
+
+  private String complete(ChatClient.ChatClientRequestSpec prompt) {
     String answer;
     try {
-      answer = client.prompt(message).call().content();
+      answer = prompt.call().content();
     } catch (RuntimeException error) {
       for (Throwable cause = error; cause != null; cause = cause.getCause()) {
         if (cause instanceof InterruptedIOException || cause instanceof HttpTimeoutException) {
