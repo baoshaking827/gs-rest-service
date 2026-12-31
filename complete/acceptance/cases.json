@@ -1,0 +1,222 @@
+{
+  "papers": [
+    {
+      "name": "Transformer",
+      "arxiv": "1706.03762v7",
+      "sha256": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697"
+    },
+    {
+      "name": "BERT",
+      "arxiv": "1810.04805v2",
+      "sha256": "5692a5514787a8c6727b4ff3b726a3385798bc68e12138d1d4af83947e2acf6e"
+    },
+    {
+      "name": "ResNet",
+      "arxiv": "1512.03385v1",
+      "sha256": "1e0651b6810ecba34a3dbc5b5b0209226f889004607c1f203540a48d64e5a93a"
+    },
+    {
+      "name": "YOLO",
+      "arxiv": "1506.02640v5",
+      "sha256": "54bcd2dd05dc618849e8a94d8b88fe3eeb37f80e96e200600d38f1f733931678"
+    },
+    {
+      "name": "MobileNet",
+      "arxiv": "1704.04861v1",
+      "sha256": "9fd87b02ecc96c1ecf2b8c2166faf969a2acb187ab3e1e9333b26d226387ff55"
+    }
+  ],
+  "cases": [
+    {
+      "id": "Q01",
+      "paper": "Transformer",
+      "question": "训练用的一台机器上有多少块 GPU，型号是什么？",
+      "keywords": "trained models one machine GPUs",
+      "pages": [
+        7
+      ],
+      "expected": "8 块 NVIDIA P100，两项都要答对。"
+    },
+    {
+      "id": "Q02",
+      "paper": "Transformer",
+      "question": "训练时按什么依据把句子对分到同一批次？",
+      "keywords": "sentence pairs batched together",
+      "pages": [
+        7
+      ],
+      "expected": "按近似的序列长度分批。"
+    },
+    {
+      "id": "Q03",
+      "paper": "Transformer",
+      "question": "作者为什么选择正弦形式的位置编码？",
+      "keywords": "chose sinusoidal version extrapolate",
+      "pages": [
+        6
+      ],
+      "expected": "可能外推到比训练中更长的序列。"
+    },
+    {
+      "id": "Q04",
+      "paper": "BERT",
+      "question": "每段输入序列最前面放的特殊分类标记是什么？",
+      "keywords": "first token every sequence special classification",
+      "pages": [
+        4
+      ],
+      "expected": "[CLS]，接受不带方括号的 CLS。"
+    },
+    {
+      "id": "Q05",
+      "paper": "BERT",
+      "question": "预训练时，每个序列中随机遮蔽的 WordPiece 占比是多少？",
+      "keywords": "mask WordPiece tokens sequence random",
+      "pages": [
+        4
+      ],
+      "expected": "15%，不是 80% 替换率。"
+    },
+    {
+      "id": "Q06",
+      "paper": "BERT",
+      "question": "在全部 GLUE 任务上微调时，批大小和训练轮数分别是多少？",
+      "keywords": "GLUE tasks batch size fine tune epochs",
+      "pages": [
+        6
+      ],
+      "expected": "批大小 32，微调 3 轮。"
+    },
+    {
+      "id": "Q07",
+      "paper": "ResNet",
+      "question": "在 ImageNet 上从头训练时，SGD 的小批量大小是多少？",
+      "keywords": "SGD mini batch size scratch",
+      "pages": [
+        4
+      ],
+      "expected": "256。"
+    },
+    {
+      "id": "Q08",
+      "paper": "ResNet",
+      "question": "论文中的 CIFAR-10 数据集有多少训练图像和测试图像？",
+      "keywords": "CIFAR dataset training images testing images classes",
+      "pages": [
+        7
+      ],
+      "expected": "训练 50k、测试 10k，两者不能颠倒。"
+    },
+    {
+      "id": "Q09",
+      "paper": "ResNet",
+      "question": "在 ImageNet 上训练时，权重衰减与动量分别取多少？",
+      "keywords": "weight decay momentum dropout practice",
+      "pages": [
+        4
+      ],
+      "expected": "权重衰减 0.0001，动量 0.9，顺序要正确。"
+    },
+    {
+      "id": "Q10",
+      "paper": "YOLO",
+      "question": "在 PASCAL VOC 上，网络对每张图像预测多少个边界框？",
+      "keywords": "PASCAL VOC predicts bounding boxes image",
+      "pages": [
+        4
+      ],
+      "expected": "98 个。"
+    },
+    {
+      "id": "Q11",
+      "paper": "YOLO",
+      "question": "基础版和快速版各自每秒能处理多少帧？",
+      "keywords": "base model Fast YOLO frames second",
+      "pages": [
+        1
+      ],
+      "expected": "基础版 45 FPS，快速版 155 FPS。"
+    },
+    {
+      "id": "Q12",
+      "paper": "YOLO",
+      "question": "检测网络中卷积层和全连接层各有多少层？",
+      "keywords": "convolutional layers followed fully connected layers",
+      "pages": [
+        2,
+        3
+      ],
+      "expected": "24 个卷积层，2 个全连接层。"
+    },
+    {
+      "id": "Q13",
+      "paper": "MobileNet",
+      "question": "模型在什么框架中训练，使用了哪种优化器？",
+      "keywords": "models trained asynchronous gradient descent",
+      "pages": [
+        4
+      ],
+      "expected": "TensorFlow 和 RMSprop。"
+    },
+    {
+      "id": "Q14",
+      "paper": "MobileNet",
+      "question": "1×1 卷积占多少计算时间，包含多少比例的参数？",
+      "keywords": "computation time convolutions parameters",
+      "pages": [
+        4
+      ],
+      "expected": "计算时间 95%，参数 75%，顺序要正确。"
+    },
+    {
+      "id": "Q15",
+      "paper": "MobileNet",
+      "question": "文中介绍的 FaceNet 用什么损失学习人脸嵌入？",
+      "keywords": "FaceNet builds face embeddings loss",
+      "pages": [
+        7
+      ],
+      "expected": "三元组损失或 triplet loss。"
+    },
+    {
+      "id": "Q16",
+      "paper": "Transformer",
+      "question": "训练所用的机器耗水量为多少升？",
+      "keywords": "trained models one machine GPUs",
+      "pages": [],
+      "expected": "论文谈硬件，未给冷却用水量。"
+    },
+    {
+      "id": "Q17",
+      "paper": "BERT",
+      "question": "预训练语料的授权费用是多少美元？",
+      "keywords": "pre training corpus BooksCorpus English Wikipedia",
+      "pages": [],
+      "expected": "语料来源与数量不能说明授权费。"
+    },
+    {
+      "id": "Q18",
+      "paper": "ResNet",
+      "question": "训练两块 GPU 时的平均温度是多少摄氏度？",
+      "keywords": "GPU temperature Celsius",
+      "pages": [],
+      "expected": "未报告 GPU 温度。"
+    },
+    {
+      "id": "Q19",
+      "paper": "YOLO",
+      "question": "红外热成像数据上的检测精度是多少？",
+      "keywords": "thermal infrared detection accuracy",
+      "pages": [],
+      "expected": "未做该项热成像评测。"
+    },
+    {
+      "id": "Q20",
+      "paper": "MobileNet",
+      "question": "在手机上连续运行一小时会消耗多少电池电量？",
+      "keywords": "battery drain smartphone hour",
+      "pages": [],
+      "expected": "未报告手机一小时耗电量。"
+    }
+  ]
+}
