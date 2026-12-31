@@ -209,6 +209,67 @@ class PaperQaTests {
   }
 
   @Test
+  void previewAndGenerationUseTheSameEvidenceWithoutPreviewSideEffects() {
+    var q = new PaperQaService.Question("天线增益", "antenna gain", A, true);
+    var qa = with((s, d) -> fail("must not call a model during preview"));
+    var preview = qa.preview(q);
+    assertEquals(2, preview.passages().size());
+    assertEquals(TEXT.length() + "Another antenna gain is 34 dB.".length(), preview.characters());
+    assertEquals(2, preview.passages().get(0).page());
+    assertTrue(history.recent(null).isEmpty());
+    var run = with((s, d) -> {
+      var data = JsonMapper.builder().build().readTree(d).get("passages");
+      assertEquals(2, data.size());
+      for (int i = 0; i < data.size(); i++) {
+        assertEquals(preview.passages().get(i).excerpt(), data.get(i).get("text").stringValue());
+      }
+      return "{\"source\":2,\"answer\":\"34 分贝\"}";
+    }).ask(q);
+    assertEquals(preview.passages().get(1), run.entry().citation());
+  }
+
+  @Test
+  void previewEndpointIsReadOnlyAndReturnsEmptyArrayForMissingEvidence() {
+    http.post().uri("/api/papers/evidence").contentType(MediaType.APPLICATION_JSON)
+        .body(new PaperQaService.Question("antenna", null, B, true)).exchange().expectStatus().isOk()
+        .expectBody().jsonPath("$.passages").isEmpty().jsonPath("$.characters").isEqualTo(0);
+    http.post().uri("/api/papers/evidence").contentType(MediaType.APPLICATION_JSON)
+        .body(new PaperQaService.Question("antenna", null, A, true)).exchange().expectStatus().isOk()
+        .expectBody().jsonPath("$.passages[0].excerpt").isEqualTo(TEXT);
+    assertTrue(history.recent(null).isEmpty());
+  }
+
+  @Test
+  void unknownMeasurementIsRejectedBeforeGeneration() {
+    var qa = with((s, d) -> fail("incompatible units should skip generation"));
+    var q = new PaperQaService.Question("天线重量是多少千克？", "antenna gain", A, true);
+    assertTrue(qa.preview(q).passages().isEmpty());
+    assertEquals("insufficient", qa.ask(q).status());
+    assertTrue(history.recent(A).isEmpty());
+  }
+
+  @Test
+  void doNotSaveUnsupportedMeasurementsOrNaturalLanguageRefusals() {
+    var bad = with((s, d) -> "{\"source\":1,\"answer\":\"12 毫秒\"}");
+    assertEquals(502, assertThrows(ResponseStatusException.class, () -> ask(bad)).getStatusCode().value());
+    var noAnswer = with((s, d) -> "{\"source\":1,\"answer\":\"型号未在文中提及。\"}");
+    assertEquals("insufficient", ask(noAnswer).status());
+    assertTrue(history.recent(A).isEmpty());
+  }
+
+  @Test
+  void malformedRequestsNeverCoerceStringsOrNumbersIntoModelConsent() {
+    for (String body : List.of("{", "{\"question\":\"antenna\",\"useModel\":1}",
+        "{\"question\":\"antenna\",\"useModel\":\"true\"}")) {
+      http.post().uri("/api/papers/ask").contentType(MediaType.APPLICATION_JSON)
+          .body(body).exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.message").isNotEmpty();
+    }
+    http.get().uri("/api/papers/" + A + "/pages/wrong").exchange()
+        .expectStatus().isBadRequest().expectBody().jsonPath("$.message").isNotEmpty();
+    assertTrue(history.recent(A).isEmpty());
+  }
+
+  @Test
   void historyShowsOnlyTheLatestTwentyInReverseOrder() {
     for (int i = 0; i < 22; i++) history.save("q" + i, "", "extract", TEXT, A, 2, TEXT);
     var rows = history.recent(null);

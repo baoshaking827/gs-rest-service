@@ -7,6 +7,8 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -53,6 +55,11 @@ public class PaperController {
     return search.search(q, paperId);
   }
 
+  @PostMapping("/evidence")
+  public PaperQaService.Preview evidence(@RequestBody PaperQaService.Question input) {
+    return qa.preview(input);
+  }
+
   @PostMapping("/ask")
   public PaperQaService.Result ask(@RequestBody PaperQaService.Question input) {
     return qa.ask(input);
@@ -82,6 +89,11 @@ public class PaperController {
   public ResponseEntity<byte[]> preview(@PathVariable String id, @PathVariable int page) {
     return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).cacheControl(CacheControl.noStore())
         .body(service.preview(id, page));
+  }
+
+  @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+  public ResponseEntity<Map<String, String>> malformed() {
+    return ResponseEntity.badRequest().body(Map.of("message", "请求格式错误，请检查 JSON 字段类型或页码。"));
   }
 
   @ExceptionHandler(ResponseStatusException.class)

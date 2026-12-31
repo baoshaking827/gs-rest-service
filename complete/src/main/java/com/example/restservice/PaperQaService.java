@@ -9,13 +9,30 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
+import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ValueDeserializer;
+import tools.jackson.databind.annotation.JsonDeserialize;
 import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class PaperQaService {
-  public record Question(String question, String keywords, String paperId, Boolean useModel) {}
+  public record Question(String question, String keywords, String paperId,
+                         @JsonDeserialize(using = ModelSwitch.class) Boolean useModel) {}
+
+  // Sending excerpts to a configured provider requires the literal JSON boolean true.
+  static final class ModelSwitch extends ValueDeserializer<Boolean> {
+    @Override
+    public Boolean deserialize(JsonParser parser, DeserializationContext context) {
+      if (parser.currentToken() == JsonToken.VALUE_TRUE) return true;
+      if (parser.currentToken() == JsonToken.VALUE_FALSE) return false;
+      return context.reportInputMismatch(Boolean.class, "useModel must be a boolean");
+    }
+  }
   public record Result(String status, String message, PaperAnswerRepository.Entry entry) {}
+  public record Preview(List<PaperAnswerRepository.Citation> passages, int characters) {}
   private record Evidence(int source, String text) {}
   private record Prompt(String question, List<Evidence> passages) {}
   private record Choice(int source, String answer) {}
@@ -24,10 +41,10 @@ public class PaperQaService {
   private static final int MAX_LENGTH = 220;
   private static final JsonMapper JSON = JsonMapper.builder().enable(
       DeserializationFeature.FAIL_ON_TRAILING_TOKENS, DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY).build();
-  private static final Pattern NUMBER = Pattern.compile("[0-9]+(?:\\.[0-9]+)?");
   private static final Pattern SENTENCE_END = Pattern.compile("[。！？]|[.!?](?=\\s|$)");
   private static final Pattern NO_ANSWER = Pattern.compile(
-      "(?i)证据不足|依据不足|无法(?:判断|回答|得知|确定|推断)|(?:没有|未|并未)(?:直接|明确)?(?:说明|报告|提及|给出|提供)"
+      "(?i)证据不足|依据不足|无法(?:判断|回答|得知|确定|推断)|(?:没有|未|并未)(?:在文中|在原文中|直接|明确)?"
+          + "(?:说明|报告|提及|提到|给出|提供|指出|披露|描述)|未找到|没有足够|无法从|不清楚"
           + "|not (?:mentioned|reported|specified|stated|provided)|insufficient (?:evidence|information)");
   private static final Pattern FAKE_REFERENCE = Pattern.compile(
       "(?i)第\\s*[\\d一二三四五六七八九十百]+\\s*页|\\b(?:page|p\\.)\\s*\\d|\\.pdf\\b|https?://|\\[\\d+\\]");
@@ -53,7 +70,8 @@ public class PaperQaService {
     this.model = model;
   }
 
-  public Result ask(Question input) {
+  // Preview and inference share one preparation path. Preview never invokes a model or writes history.
+  public Preview preview(Question input) {
     if (input.question() == null || input.question().isBlank() || input.question().length() > 300
         || input.keywords() != null && input.keywords().length() > 300) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "问题不能为空，问题和检索词各限 300 个字符。");
@@ -61,10 +79,19 @@ public class PaperQaService {
     String question = input.question().strip();
     String keywords = input.keywords() == null ? "" : input.keywords().strip();
     var hits = shortlist(keywords.isEmpty() ? question : keywords, input.paperId());
-    if (hits.isEmpty()) return INSUFFICIENT;
+    var sources = hits.stream()
+        .map(h -> new PaperAnswerRepository.Citation(h.id(), h.fileName(), h.page(), excerpt(h)))
+        .filter(c -> QuantityGuard.supportsQuestion(question, c.excerpt())).toList();
+    return new Preview(sources, sources.stream().mapToInt(c -> c.excerpt().length()).sum());
+  }
 
-    var passages = IntStream.range(0, hits.size())
-        .mapToObj(i -> new Evidence(i + 1, excerpt(hits.get(i)))).toList();
+  public Result ask(Question input) {
+    var sources = preview(input).passages();
+    if (sources.isEmpty()) return INSUFFICIENT;
+    String question = input.question().strip();
+    String keywords = input.keywords() == null ? "" : input.keywords().strip();
+    var passages = IntStream.range(0, sources.size())
+        .mapToObj(i -> new Evidence(i + 1, sources.get(i).excerpt())).toList();
     Choice choice = new Choice(1, passages.get(0).text());
     boolean useModel = Boolean.TRUE.equals(input.useModel());
     if (useModel) {
@@ -76,9 +103,9 @@ public class PaperQaService {
       if (question.equalsIgnoreCase(choice.answer())) throw invalid();
     }
     int index = choice.source() - 1;
-    var hit = hits.get(index);
+    var source = sources.get(index);
     var entry = history.save(question, keywords, useModel ? "model" : "extract",
-        choice.answer(), hit.id(), hit.page(), passages.get(index).text());
+        choice.answer(), source.paperId(), source.page(), source.excerpt());
     return new Result("ok", useModel ? "模型回答，请对照原页核实。" : "本地摘录，仅显示匹配的原文。", entry);
   }
 
@@ -127,8 +154,7 @@ public class PaperQaService {
       String answer = result.get("answer").stringValue().strip();
       if (answer.isEmpty() || answer.length() > 600 || FAKE_REFERENCE.matcher(answer).find()) throw invalid();
       if (NO_ANSWER.matcher(answer).find()) return new Choice(0, "");
-      var numbers = NUMBER.matcher(passages.get(index - 1).text()).results().map(m -> m.group()).toList();
-      if (!NUMBER.matcher(answer).results().allMatch(m -> numbers.contains(m.group()))) throw invalid();
+      if (!QuantityGuard.supportsAnswer(answer, passages.get(index - 1).text())) throw invalid();
       return new Choice(index, answer);
     } catch (JacksonException error) {
       throw invalid();
