@@ -33,6 +33,11 @@ public class PaperRepository {
         (rs, i) -> new Paper(id, rs.getString(1), rs.getInt(2), rs.getLong(3)), id).stream().findFirst();
   }
 
+  public Optional<String> pageText(String id, int page) {
+    return jdbc.query("SELECT content FROM paper_page WHERE paper_id = ? AND page_no = ?",
+        (rs, i) -> rs.getString(1), id, page).stream().findFirst();
+  }
+
   public Optional<byte[]> bytes(String id) {
     return jdbc.query("SELECT pdf FROM paper WHERE id = ?",
         (rs, i) -> rs.getBytes(1), id).stream().findFirst();

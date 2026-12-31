@@ -42,6 +42,8 @@ public class PaperQaService {
   private static final JsonMapper JSON = JsonMapper.builder().enable(
       DeserializationFeature.FAIL_ON_TRAILING_TOKENS, DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY).build();
   private static final Pattern SENTENCE_END = Pattern.compile("[。！？]|[.!?](?=\\s|$)");
+  private static final Pattern COMPARISON = Pattern.compile("(?i)分别|各自|各有|各为|对比|respectively|compare|versus");
+  private static final Pattern FIGURE = Pattern.compile("\\d+(?:[.,]\\d+)*");
   private static final Pattern NO_ANSWER = Pattern.compile(
       "(?i)证据不足|依据不足|无法(?:判断|回答|得知|确定|推断)|(?:没有|未|并未)(?:在文中|在原文中|直接|明确)?"
           + "(?:说明|报告|提及|提到|给出|提供|指出|披露|描述)|未找到|没有足够|无法从|不清楚"
@@ -80,7 +82,7 @@ public class PaperQaService {
     String keywords = input.keywords() == null ? "" : input.keywords().strip();
     var hits = shortlist(keywords.isEmpty() ? question : keywords, input.paperId());
     var sources = hits.stream()
-        .map(h -> new PaperAnswerRepository.Citation(h.id(), h.fileName(), h.page(), excerpt(h)))
+        .map(h -> new PaperAnswerRepository.Citation(h.id(), h.fileName(), h.page(), excerpt(h, question)))
         .filter(c -> QuantityGuard.supportsQuestion(question, c.excerpt())).toList();
     return new Preview(sources, sources.stream().mapToInt(c -> c.excerpt().length()).sum());
   }
@@ -119,7 +121,21 @@ public class PaperQaService {
         .limit(MAX_PASSAGES).toList();
   }
 
-  private static String excerpt(PaperSearch.Hit hit) {
+  private String excerpt(PaperSearch.Hit hit, String question) {
+    String text = sentence(hit);
+    if (!COMPARISON.matcher(question).find() || !hasSingleFigure(text)) return text;
+    // A comparison may report its second value in the next sentence. Do not change search ranking.
+    String context = search.extendRight(hit, text, MAX_LENGTH);
+    var next = SENTENCE_END.matcher(context);
+    if (next.find(text.length())) context = context.substring(0, next.end());
+    return FIGURE.matcher(context).results().limit(2).count() == 2 ? context : text;
+  }
+
+  private static boolean hasSingleFigure(String text) {
+    return text.length() < MAX_LENGTH && FIGURE.matcher(text).results().limit(2).count() == 1;
+  }
+
+  private static String sentence(PaperSearch.Hit hit) {
     // Keep complete sentences around the entire matched span when both boundaries are known.
     // Otherwise preserve the search window, including any explanation after the matching words.
     String snippet = hit.snippet();

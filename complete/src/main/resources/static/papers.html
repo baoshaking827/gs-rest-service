@@ -85,9 +85,13 @@
       <a id="original" target="_blank" rel="noopener">打开 PDF ↗</a>
       <button id="close" aria-label="关闭预览">✕</button>
     </div>
-    <div class="sheet"><p role="status"></p><img alt="PDF 文件页预览" hidden></div>
+    <div class="sheet">
+      <p role="status"></p><img alt="PDF 文件页预览" hidden>
+      <div id="pageText" hidden></div>
+    </div>
     <div class="bar pager">
       <button id="prev">上一页</button><span id="position"></span><button id="next">下一页</button>
+      <button id="toggleText" aria-pressed="false">本页文字</button>
     </div>
   </dialog>
 </body>

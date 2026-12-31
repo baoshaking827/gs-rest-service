@@ -85,6 +85,13 @@ public class PaperController {
         .body(service.original(id));
   }
 
+  @GetMapping("/{id}/pages/{page}/text")
+  public ResponseEntity<Map<String, String>> pageText(@PathVariable String id, @PathVariable int page) {
+    String text = papers.pageText(id, page).orElseThrow(() ->
+        new ResponseStatusException(HttpStatus.NOT_FOUND, "找不到这张文件页，请刷新论文库。"));
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("text", text));
+  }
+
   @GetMapping("/{id}/pages/{page}")
   public ResponseEntity<byte[]> preview(@PathVariable String id, @PathVariable int page) {
     return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).cacheControl(CacheControl.noStore())

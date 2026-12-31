@@ -134,9 +134,14 @@ def probe(base, q, pid):
     c = entry.get("citation") or {}
     page = c.get("page")
     excerpt = c.get("excerpt")
-    # The API exposes the original ranked windows. Demand a literal sub-string and the exact file page.
+    # Older jars expose only ranked windows. For new jars, verify against the entire file page,
+    # since a comparison can legitimately extend beyond the search window.
     literal = bool(excerpt) and c.get("paperId") == pid and any(
         h["id"] == pid and h["page"] == page and excerpt in h["snippet"] for h in hits)
+    if page and excerpt:
+        code, data = request(f"{base}/{pid}/pages/{page}/text")
+        if code != 404:
+            literal = code == 200 and c.get("paperId") == pid and excerpt in data.get("text", "")
     saved = bool(entry) and after == [entry] + before
     valid = (status == 200 and reply.get("status") == "ok" and entry.get("mode") == "model"
              and entry.get("question") == q["question"] and bool(entry.get("answer"))

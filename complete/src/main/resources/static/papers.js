@@ -9,6 +9,9 @@ let library = [];
 let selected = '';
 let activePage;
 let currentPaper;
+let citation;
+let readingText = false;
+let pageRequest = 0;
 let busy = false;
 
 function notice(message, error = false) {
@@ -193,6 +196,8 @@ function citationButton(id, name, page, excerpt) {
   btn.onclick = () => {
     currentPaper = library.find(p => p.id === id);
     if (!currentPaper) return notice('论文库已更新，请刷新页面后重试。', true);
+    citation = {page, quote: excerpt.textContent.replace(/^…|…$/g, '').trim()};
+    readingText = false;
     dialog.showModal();
     showPage(page);
   };
@@ -302,7 +307,8 @@ $('form').onsubmit = e => {
   else if (view === 'search') run('正在检索…', lookup);
 };
 
-function showPage(page) {
+async function showPage(page) {
+  const requestId = ++pageRequest;
   activePage = page;
   const base = '/api/papers/' + currentPaper.id;
   $('#original').href = base + '/pdf#page=' + page;
@@ -312,17 +318,58 @@ function showPage(page) {
   $('#next').disabled = page === currentPaper.pageCount;
   const img = $('.sheet img');
   const info = $('.sheet p');
+  const text = $('#pageText');
+  $('#toggleText').textContent = readingText ? '看原页' : '本页文字';
+  $('#toggleText').setAttribute('aria-pressed', String(readingText));
+  text.hidden = true;
+  text.replaceChildren();
   img.hidden = true;
   info.hidden = false;
+  if (readingText) {
+    info.textContent = '正在加载本页文字…';
+    try {
+      const data = await request('/' + currentPaper.id + '/pages/' + page + '/text');
+      if (requestId !== pageRequest) return;
+      if (!data.text) {
+        info.textContent = '本页没有提取到文字，请切回原页。';
+        return;
+      }
+      const quote = citation.page === page ? citation.quote : '';
+      const pos = quote ? data.text.indexOf(quote) : -1;
+      if (pos >= 0) {
+        text.append(data.text.slice(0, pos), node('mark', quote), data.text.slice(pos + quote.length));
+      } else {
+        text.textContent = data.text;
+      }
+      text.hidden = false;
+      info.hidden = true;
+      $('.sheet').scrollTop = 0;
+      text.querySelector('mark')?.scrollIntoView({block: 'center'});
+    } catch (error) {
+      if (requestId === pageRequest) info.textContent = '文字加载失败，请重新打开原页。';
+    }
+    return;
+  }
   info.textContent = '正在加载原页…';
   img.onload = () => {
+    if (requestId !== pageRequest) return;
     info.hidden = true;
     img.hidden = false;
     $('.sheet').scrollTop = 0;
   };
-  img.onerror = () => info.textContent = '预览失败，请点击上方“打开 PDF”核对原页。';
+  img.onerror = () => {
+    if (requestId === pageRequest) info.textContent = '预览失败，请点击上方“打开 PDF”核对原页。';
+  };
   img.src = base + '/pages/' + page;
 }
+$('#toggleText').onclick = () => {
+  readingText = !readingText;
+  showPage(activePage);
+};
+dialog.onclose = () => {
+  pageRequest++;
+  $('#pageText').replaceChildren();
+};
 $('#prev').onclick = () => showPage(activePage - 1);
 $('#next').onclick = () => showPage(activePage + 1);
 $('#close').onclick = () => dialog.close();

@@ -74,6 +74,16 @@ public class PaperSearch {
         .limit(8).toList();
   }
 
+  // Read the same page only when a comparison may have been clipped. Never join two pages.
+  String extendRight(Hit hit, String quote, int limit) {
+    String page = papers.pageText(hit.id(), hit.page()).orElse("");
+    int start = page.indexOf(quote);
+    if (start < 0 || start != page.lastIndexOf(quote)) return quote;
+    int end = Math.min(page.length(), start + limit);
+    if (end > start && Character.isHighSurrogate(page.charAt(end - 1))) end--;
+    return page.substring(start, end).strip();
+  }
+
   // Prefer a compact cluster of distinct query terms over many repeats of a single word.
   private static Hit bestHit(PaperRepository.Source page, Set<String> query) {
     var tokens = new ArrayDeque<Token>();

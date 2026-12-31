@@ -270,6 +270,46 @@ class PaperQaTests {
   }
 
   @Test
+  void comparisonsCanIncludeANeighboringValueBeyondTheOldWindow() {
+    String id = "d".repeat(64);
+    String first = "The receiver latency is 17 ms.";
+    String second = "For a more complex waveform with additional equalization stages operating under load, "
+        + "the observed latency is 39 ms.";
+    insert(id, "Introduction. ".repeat(14) + first + " " + second + " Unrelated. ".repeat(10));
+    var before = search.search("receiver latency", id).get(0);
+    assertFalse(before.snippet().contains("39 ms"));
+    var qa = with((s, d) -> fail("no inference during preview"));
+    var query = new PaperQaService.Question("两种条件下时延分别是多少？", "receiver latency", id, true);
+    var preview = qa.preview(query);
+    assertEquals(first + " " + second, preview.passages().get(0).excerpt());
+    assertTrue(preview.characters() <= 220);
+    var single = new PaperQaService.Question("接收器的时延？", "receiver latency", id, false);
+    assertEquals(first, qa.preview(single).passages().get(0).excerpt());
+    assertEquals(before, search.search("receiver latency", id).get(0));
+  }
+
+  @Test
+  void comparisonNeverCrossesFilePagesOrChoosesBetweenDuplicateSentences() {
+    String id = "d".repeat(64);
+    String line = "Sensor gain is 7 dB.";
+    insert(id, line + " " + line + " The other gain is 18 dB.", "The other sensor reads 16 dB.");
+    var hit = search.search("sensor gain", id).get(0);
+    assertEquals(line, search.extendRight(hit, line, 220));
+    assertEquals("missing", search.extendRight(hit, "missing", 220));
+    var q = new PaperQaService.Question("增益各为多少？", "antenna gain", A, false);
+    assertEquals(TEXT, with((s, d) -> fail()).preview(q).passages().get(0).excerpt());
+  }
+
+  @Test
+  void pageTextReturnsOnlyTheRequestedPageAndIsNotCached() {
+    String endpoint = "/api/papers/" + A + "/pages/2/text";
+    http.get().uri(endpoint).exchange().expectStatus().isOk().expectHeader()
+        .valueEquals("Cache-Control", "no-store").expectBody().jsonPath("$.text").isEqualTo(TEXT);
+    papers.delete(A);
+    http.get().uri(endpoint).exchange().expectStatus().isNotFound();
+  }
+
+  @Test
   void historyShowsOnlyTheLatestTwentyInReverseOrder() {
     for (int i = 0; i < 22; i++) history.save("q" + i, "", "extract", TEXT, A, 2, TEXT);
     var rows = history.recent(null);
