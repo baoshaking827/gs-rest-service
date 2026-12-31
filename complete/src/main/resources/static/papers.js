@@ -1,6 +1,10 @@
 const $ = selector => document.querySelector(selector);
 const query = $('#query');
+const keywords = $('#keywords');
+const useModel = $('#useModel');
 const dialog = $('dialog');
+let view = 'search';
+let modelAvailable = false;
 let library = [];
 let selected = '';
 let activePage;
@@ -14,6 +18,7 @@ function notice(message, error = false) {
 
 async function request(path, options) {
   const res = await fetch('/api/papers' + path, { cache: 'no-store', ...options });
+  if (res.status === 204) return;
   if (res.status === 413) throw new Error('PDF 不能超过 12 MB。');
   const data = await res.json().catch(() => null);
   if (!res.ok || data === null) throw new Error(data?.message || '操作失败，请检查文件或服务后重试。');
@@ -26,7 +31,7 @@ async function run(message, task) {
   document.body.classList.remove('open');
   const buttons = document.querySelectorAll('button:not(dialog button)');
   buttons.forEach(b => b.disabled = true);
-  query.readOnly = true;
+  query.readOnly = keywords.readOnly = useModel.disabled = true;
   notice(message);
   try {
     await task();
@@ -34,7 +39,7 @@ async function run(message, task) {
     notice(e instanceof TypeError ? '连接失败，请确认本地服务已启动。' : e.message, true);
   } finally {
     buttons.forEach(b => b.disabled = false);
-    query.readOnly = false;
+    query.readOnly = keywords.readOnly = useModel.disabled = false;
     busy = false;
   }
 }
@@ -48,17 +53,52 @@ function node(tag, text, style) {
 
 function scope(id) {
   selected = id;
+  $('#remove').hidden = !id;
   $('#scope').textContent = library.find(p => p.id === id)?.fileName || '全部论文';
   for (const btn of document.querySelectorAll('nav button')) {
     btn.setAttribute('aria-current', String(btn.dataset.id === id));
   }
+  resetView();
+}
+
+function resetView() {
+  $('#workspace').scrollTop = 0;
   $('#results').replaceChildren();
-  $('#start').hidden = false;
+  $('#start').hidden = view === 'history';
+  $('#controls').hidden = view === 'history';
+  $('#options').hidden = view !== 'ask';
+  const asking = view === 'ask';
+  for (const button of document.querySelectorAll('[data-view]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.view === view));
+  }
+  query.placeholder = asking ? '输入你想核实的问题' : '输入问题或原文关键词';
+  query.setAttribute('aria-label', asking ? '论文问题' : '检索问题');
+  $('#send').textContent = asking ? '提问' : '检索';
+  $('#start h1').textContent = asking ? '带着问题读论文' : '从论文中找到原文';
   $('#first').hidden = !!library.length;
   $('#guide').textContent = library.length
-    ? '使用与原文相同语言的关键词，点击结果可查看 PDF 对应页。'
+    ? (asking ? '先选论文再提问。回答下方的引文可以打开对应的 PDF 文件页。'
+      : '使用与原文相同语言的关键词，点击结果可查看 PDF 对应页。')
     : '导入带文字层的 PDF，单篇最多 12 MB、200 页。';
-  notice(library.length ? '本地关键词检索 · 仅展示原文，不调用模型' : '文件保存在本机，请只导入可信论文。');
+  notice(library.length ? (asking ? '未填检索词时，系统会直接检索你的问题。'
+    : '本地关键词检索 · 仅展示原文，不调用模型') : '文件保存在本机，请只导入可信论文。');
+}
+
+function policy() {
+  $('#ai').hidden = !modelAvailable;
+  $('#policy').textContent = useModel.checked
+    ? '提问会将问题和最多 3 段原文发送到已配置的模型服务，可能产生费用。'
+    : (modelAvailable ? '当前仅在本机摘录原文。' : '本地摘录模式 · 无需密钥，不会调用模型。');
+}
+useModel.onchange = policy;
+
+for (const button of document.querySelectorAll('[data-view]')) {
+  button.onclick = () => run('', async () => {
+    view = button.dataset.view;
+    resetView();
+    if (view === 'history') await loadHistory();
+    else query.focus();
+  });
 }
 
 async function refresh() {
@@ -71,8 +111,10 @@ async function refresh() {
     btn.title = paper.fileName;
     btn.append(node('span', paper.fileName), node('small', paper.id ? paper.pageCount + ' 页' : library.length + ' 篇'));
     btn.onclick = () => run('', async () => {
+      if (selected !== paper.id) keywords.value = '';
       scope(paper.id);
-      if (query.value.trim()) await lookup();
+      if (view === 'history') await loadHistory();
+      if (view === 'search' && query.value.trim()) await lookup();
     });
     nav.append(btn);
   }
@@ -95,7 +137,8 @@ $('#file').onchange = () => {
     const body = new FormData();
     body.append('file', file);
     const result = await request('', {method: 'POST', body});
-    query.value = '';
+    query.value = keywords.value = '';
+    if (view === 'history') view = 'ask';
     await refresh();
     notice((result.duplicate ? '已在论文库，未重复导入' : '导入完成') + ' · ' +
       result.paper.fileName + ' · ' + result.paper.pageCount + ' 页');
@@ -103,36 +146,90 @@ $('#file').onchange = () => {
   });
 };
 
+$('#remove').onclick = () => {
+  const paper = library.find(p => p.id === selected);
+  if (!paper || !confirm('删除论文库中的「' + paper.fileName +
+      '」及其索引和全部论文问答记录？此操作无法撤销。电脑上的源文件会保留。')) return;
+  run('正在删除…', async () => {
+    await request('/' + paper.id, {method: 'DELETE'});
+    query.value = keywords.value = '';
+    view = 'search';
+    clearResult();
+    await refresh();
+    notice('已从论文库删除 ' + paper.fileName + ' 及其问答记录。');
+  });
+};
+
+function clearResult() {
+  $('#results').replaceChildren();
+  $('#start').hidden = true;
+  $('#workspace').scrollTop = 0;
+}
+
+function citationButton(id, name, page, excerpt) {
+  const btn = node('button', '', 'hit');
+  const meta = node('span', '', 'meta');
+  meta.append(node('b', name), node('span', '第 ' + page + ' 页 ↗'));
+  btn.append(meta, excerpt);
+  btn.onclick = () => {
+    currentPaper = library.find(p => p.id === id);
+    if (!currentPaper) return notice('论文库已更新，请刷新页面后重试。', true);
+    dialog.showModal();
+    showPage(page);
+  };
+  return btn;
+}
+
 async function lookup() {
   const params = new URLSearchParams({ q: query.value.trim() });
   if (selected) params.set('paperId', selected);
-  $('#results').replaceChildren();
-  $('#start').hidden = true;
+  clearResult();
   const rows = await request('/search?' + params);
   notice(rows.length ? '显示 ' + rows.length + ' 条原文 · 点击片段查看 PDF 文件页'
     : '没有找到相关原文。请尝试论文中的关键词，或切换到全部论文。');
   for (const hit of rows) {
-    const btn = node('button', '', 'hit');
-    const meta = node('span', '', 'meta');
-    meta.append(node('b', hit.fileName), node('span', '第 ' + hit.page + ' 页 ↗'));
     const excerpt = node('span', '', 'excerpt');
     const end = hit.offset + hit.span;
     excerpt.append(hit.snippet.slice(0, hit.offset), node('mark', hit.snippet.slice(hit.offset, end)),
       hit.snippet.slice(end));
-    btn.append(meta, excerpt);
-    btn.onclick = () => {
-      currentPaper = library.find(p => p.id === hit.id);
-      if (!currentPaper) return notice('论文库已更新，请刷新页面后重试。', true);
-      dialog.showModal();
-      showPage(hit.page);
-    };
-    $('#results').append(btn);
+    $('#results').append(citationButton(hit.id, hit.fileName, hit.page, excerpt));
   }
+}
+
+function display(entry) {
+  const card = node('article', '', 'entry');
+  const model = entry.mode === 'model';
+  const info = [model ? '模型回答' : '本地摘录', new Date(entry.createdAt).toLocaleString('zh-CN')];
+  if (entry.keywords) info.push('检索词　' + entry.keywords);
+  card.append(node('small', info.join('　·　')), node('h3', entry.question));
+  if (model) card.append(node('p', entry.answer));
+  const c = entry.citation;
+  card.append(citationButton(c.paperId, c.fileName, c.page, node('span', c.excerpt, 'excerpt')));
+  $('#results').append(card);
+}
+
+async function ask() {
+  clearResult();
+  const data = {question: query.value.trim(), keywords: keywords.value.trim(),
+    paperId: selected || null, useModel: useModel.checked};
+  const result = await request('/ask', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(data)});
+  notice(result.message, result.status === 'insufficient');
+  if (result.entry) display(result.entry);
+}
+
+async function loadHistory() {
+  clearResult();
+  const entries = await request('/answers' + (selected ? '?paperId=' + selected : ''));
+  notice(entries.length ? '最近 ' + entries.length + ' 条 · 最多显示 20 条，点击引文即可核对原页。'
+    : '这里还没有记录。到“论文问答”提问，有引用的回答会自动保存在本机。');
+  entries.forEach(display);
 }
 
 $('form').onsubmit = e => {
   e.preventDefault();
-  run('正在检索…', lookup);
+  if (view === 'ask') run(useModel.checked ? '正在查找证据并请求模型…' : '正在摘录原文…', ask);
+  else if (view === 'search') run('正在检索…', lookup);
 };
 
 function showPage(page) {
@@ -159,4 +256,11 @@ function showPage(page) {
 $('#prev').onclick = () => showPage(activePage - 1);
 $('#next').onclick = () => showPage(activePage + 1);
 $('#close').onclick = () => dialog.close();
-run('正在打开论文库…', refresh);
+run('正在打开论文库…', async () => {
+  const mode = await fetch('/api/chat/mode', {cache: 'no-store'})
+    .then(res => res.json()).catch(() => null);
+  modelAvailable = mode?.ai === true;
+  useModel.checked = false;
+  policy();
+  await refresh();
+});

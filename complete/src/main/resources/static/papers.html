@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>论文检索 · 研读</title>
+  <title>论文检索与问答 · 研读</title>
   <link rel="stylesheet" href="chat.css">
   <link rel="stylesheet" href="papers.css">
   <script src="papers.js" defer></script>
@@ -19,24 +19,43 @@
     <button id="new">＋　导入 PDF</button>
     <h2>检索范围</h2>
     <nav aria-label="选择检索范围"></nav>
-    <footer>论文库　/　v0.3.0</footer>
+    <footer>论文库　/　v0.4.0</footer>
   </aside>
   <main>
     <header>
       <button id="menu" aria-label="论文库与导入">☰</button>
-      <strong>论文检索</strong>
+      <strong>论文检索与问答</strong>
       <a href="/">← 回到问答笔记</a>
     </header>
     <section id="workspace">
       <div class="tools">
-        <div class="scope"><span id="scope">全部论文</span><button id="mobileUpload">＋ 导入 PDF</button></div>
-        <form role="search">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
-          </svg>
-          <input id="query" type="search" required maxlength="300" aria-label="检索问题" placeholder="输入问题或原文关键词">
-          <button id="send">检索</button>
-        </form>
+        <div class="scope">
+          <span id="scope">全部论文</span>
+          <button id="remove" hidden>删除论文</button>
+          <button id="mobileUpload">＋ 导入 PDF</button>
+        </div>
+        <div class="views" role="group" aria-label="论文库功能">
+          <button data-view="search" aria-pressed="true">原文检索</button>
+          <button data-view="ask" aria-pressed="false">论文问答</button>
+          <button data-view="history" aria-pressed="false">问答记录</button>
+        </div>
+        <div id="controls">
+          <form id="paperForm" role="search">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+            </svg>
+            <input id="query" type="search" required maxlength="300" aria-label="检索问题" placeholder="输入问题或原文关键词">
+            <button id="send">检索</button>
+          </form>
+          <div id="options" hidden>
+            <label for="keywords">原文检索词 <span>选填</span></label>
+            <input id="keywords" maxlength="300" placeholder="中文提问时，可填英文原词，如 width multiplier" form="paperForm">
+            <div id="privacy">
+              <label id="ai" hidden><input type="checkbox" id="useModel"> 用模型回答</label>
+              <span id="policy"></span>
+            </div>
+          </div>
+        </div>
         <p id="status" role="status"></p>
       </div>
       <div id="start">
