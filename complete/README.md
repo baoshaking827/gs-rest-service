@@ -1,19 +1,27 @@
-# 研读 · 论文问答与原文核对 v0.4.0
+# 研读 · 论文问答与原文核对 v1.0.0
 
 基于 [Spring REST 示例](https://github.com/spring-guides/gs-rest-service) 的单用户 Java 练习项目。默认可以离线检索论文、保存原文摘录、打开对应文件页。可选用 Spring AI 根据片段生成回答。普通聊天与论文库各自保存历史。
+
+本次构建版本为 1.0.0，候选标签为 `v1.0.0-rc.1`。按路线图，正式标签留待真人逐题复核。
+
+**本轮验收**　[逐题结果与局限](acceptance/RESULTS.md)　·　[复测步骤](#v100-验收与复现)　·　[版本变更](CHANGELOG.md)
 
 ## 第一次提问
 
 1. 进入 `complete`，用 JDK 21 运行 `.\mvnw.cmd spring-boot:run`，也可双击 `start-local.cmd`。升级前先停旧服务，备份用户目录的 `.spring-chat` 文件夹。首次构建需要网络。
 2. 打开 [论文库](http://127.0.0.1:18087/papers.html)，导入 [MobileNet](https://arxiv.org/pdf/1704.04861)，选中这篇论文。已有文件可直接选中。
-3. 在“论文问答”输入“宽度乘子有什么作用？”，将 `width multiplier thin network uniformly` 填入“原文检索词”。点“提问”，查看本地摘录。点引文打开 PDF 第 4 页，核对第 3.3 节。检索词留空时直接检索问题，没有自动翻译。
+3. 在“论文问答”输入“宽度乘子有什么作用？”，将 `width multiplier thin network uniformly` 填入“原文检索词”。点“预览证据”先看原文，不调用模型也不保存。点“提问”获得本地摘录。点引文打开 PDF 第 4 页，核对第 3.3 节。点“本页文字”可高亮引文，“导出笔记”下载包含问题、回答与引用的文本文件。检索词留空时直接检索问题，没有自动翻译。
 4. 按下文可选步骤启用模型。确认服务地址、资料权限和费用后，勾选“用模型回答”并提问。页面打开时默认不勾选。普通聊天在 ai 配置下会直接请求模型。
 5. “问答记录”展示当前范围最近 20 条成功结果。选中单篇后可以删除，确认后会一并删除库中的 PDF、页文本、词条和该文的问答记录。保留磁盘上的源文件和普通聊天。重新导入不会找回旧记录。
+
+当服务失败时，查看 HTTP 状态码。用“切换到本地摘录”关闭模型后需再点一次提问，不会自动重试。导出的文件会保留在下载目录，删除论文不影响已导出的文件。
 
 ### 请求和返回值
 
 | 请求 | 行为 |
 | --- | --- |
+| POST /api/papers/evidence | 与 ask 使用相同的请求结构，返回 passages 和 characters，不调用模型、不写历史。提问时重新检索 |
+| GET /api/papers/{id}/pages/{page}/text | 返回该文件页提取的 text，空白页为空字符串，不缓存 |
 | POST /api/papers/ask | JSON 中 question 必填。可选 keywords、paperId、useModel。问题与检索词各限 300 个 UTF-16 单元，useModel 默认 false |
 | GET /api/papers/answers?paperId=... | 按 id 倒序读取最多 20 条。省略 paperId 时查询全部 |
 | DELETE /api/papers/{id} | 成功返回 204，论文已不存在返回 404 |
@@ -42,11 +50,11 @@ Invoke-RestMethod "$base/answers?paperId=$($paper.id)"
 
 ### 片段如何成为引用
 
-[PaperQaService](src/main/java/com/example/restservice/PaperQaService.java) 复用第三周的排序。最佳页命中不同检索词的比例至少为 2/3。只保留首篇论文中与最佳页同分的前 3 个片段。优先取覆盖命中范围的完整句子，边界不全时用原窗口。每段最多 220 个 UTF-16 单元，片段合计最多 660，不含问题、系统指令和 JSON 结构。全部论文模式仍只给出一处引用，可选单篇消除歧义。
+[PaperQaService](src/main/java/com/example/restservice/PaperQaService.java) 复用第三周的排序。最佳页命中不同检索词的比例至少为 2/3。只保留首篇论文中与最佳页同分的前 3 个片段。优先取覆盖命中范围的完整句子，边界不全时用原窗口。比较问题只有一个数值时会尝试保留同页紧随其后的数值。每段最多 220 个 UTF-16 单元，片段合计最多 660，不含问题、系统指令和 JSON 结构。全部论文模式仍只给出一处引用，可选单篇消除歧义。
 
 [模型调用](src/main/java/com/example/restservice/AiChatService.java) 在事务外进行。只发送系统规则、问题和带编号的片段，应用不会额外附上文件名、文件标识、聊天记录或 PDF。模型应返回 `{"source":1,"answer":"回答"}` 或 `{"source":0}`。服务端校验字段、编号、长度、部分常见伪引用和数字，再由 [PaperAnswerRepository](src/main/java/com/example/restservice/PaperAnswerRepository.java) 在短事务中锁定对应页。只有提取文本包含引文才写入 paper_answer。复合外键及级联删除避免孤立记录。
 
-原文匹配能核对引文出处，无法证明回答语义正确。模型可能误读数字含义、遗漏条件或受到论文中指令的影响。离线摘录仅说明文字匹配。请点击引文核对上下文。
+[QuantityGuard](src/main/java/com/example/restservice/QuantityGuard.java) 核对部分显式询问的计量单位，以及回答中的数字、正负号和常见单位。不做跨单位换算，可能漏判或错拒。原文匹配能核对引文出处，无法证明回答语义正确。模型可能误读数字含义、遗漏条件或受到论文中指令的影响。离线摘录仅说明文字匹配。请点击引文核对上下文。
 
 ## 检索论文
 
@@ -159,12 +167,36 @@ $env:OPENAI_MODEL = 'paper-local'
 
 刷新论文库，勾选“用模型回答”再提问。结束时依次在第二、第一窗口按 Ctrl+C 后关闭窗口。若改用默认在线地址，请另开终端，仅在本机通过环境变量配置可用的 OPENAI_API_KEY 和 OPENAI_MODEL，确认资料权限与成本。不要提交密钥或数据库。论文问答请求设置 temperature 为 0、max_completion_tokens 为 384，服务需支持这两个参数。普通聊天沿用原有配置。
 
-## 验证范围
+## v1.0.0 验收与复现
 
-在 Windows、JDK 21、Maven Wrapper、H2 文件库和 Edge 159 上从 Git 导出干净源码，执行 `.\mvnw.cmd package`。共 36 项测试通过，失败、错误、跳过均为 0。单独运行下面的命令可检查本周新增的 13 项问答测试和扩展的本地 HTTP 模型测试，无需下载权重和论文。
+[逐题对照、失败样本和耗时](acceptance/RESULTS.md)　·　[固定题集](acceptance/cases.json)　·　[判分协议](acceptance/PROTOCOL.md)
+
+自动化测试 48 项全部通过。五篇论文 20 道题，AI 逐题审阅的首轮结果为有依据 13/15、正确拒答 5/5，修复后原题复测为 14/15、5/5。独立人工复核尚未完成。未覆盖开放域问答。第 3 题的方向信息仍不够明确。
+
+1. 在干净的 `complete` 目录执行 `.\mvnw.cmd package`。用上一节的第一个终端启动本机 paper-local 模型。无需另开 Java 服务。
+2. 在第二个终端运行下列 PowerShell 7 命令。可用 Python 3.10 及以上版本，脚本只依赖标准库。首次使用 `--fetch` 获取五篇公开论文并核对 SHA-256。如果下载失败，按题集中的 arXiv 版本将 PDF 存为相应的英文名，例如 BERT.pdf，放入 papers 目录。
+3. 脚本启动独立的临时 H2 实例并在结束时关闭。测试不会访问日常论文库。保留输出 JSON，复测换新文件名。若已有五份 PDF，去掉 `--fetch` 即可离线复测。
 
 ```powershell
-.\mvnw.cmd test "-Dtest=PaperQaTests,AiChatServiceTests"
+$lab = Join-Path $env:TEMP 'paper-v1-check'
+$jar = '.\target\rest-service-complete-1.0.0.jar'
+$out = Join-Path $lab ('run-' + [guid]::NewGuid() + '.json')
+python .\acceptance\run.py --jar $jar --papers "$lab\papers" --fetch --out $out
+(Get-Content $out -Raw | ConvertFrom-Json).summary
+```
+
+`structural` 只代表技术检查通过的数量。按 cases.json 的 expected 和 pages 检查回答是否完整、方向是否正确以及引文是否能支持整条结论。不要把 structural 当作答对数量。复现旧版时，分别用对应版本的 JAR 和同一套题。脚本不会修改已有结果文件。
+
+### 五分钟演示
+
+在已准备好模型和公开样本的机器上，先预览 MobileNet 的证据，点击提问后核对文件页、切换本页文字并导出笔记。再试一个文中没有的指标。重启后从历史打开引文。最后停止模型展示故障提示，改用本地摘录。用临时数据库演示删除，避免影响日常笔记。
+
+### 第四周的开发样本
+
+在 Windows、JDK 21、Maven Wrapper、H2 文件库和 Edge 159 上从 Git 导出干净源码，执行 `.\mvnw.cmd package`。此处记录 v0.4.0 的结果，共 36 项测试通过，失败、错误、跳过均为 0。在 v1.0.0 运行下面的命令可检查问答、计量单位和本地 HTTP 模型测试，无需下载权重和论文。
+
+```powershell
+.\mvnw.cmd test "-Dtest=PaperQaTests,QuantityGuardTests,AiChatServiceTests"
 ```
 
 本次用上文的本地模型和以下三份公开 PDF，核对数据库保存的原文、Edge 跳转的文件页和回答含义。中文提问时另填表中的英文检索词，英文题直接沿用第三周的问题。
@@ -175,7 +207,7 @@ $env:OPENAI_MODEL = 'paper-local'
 | [MobileNet 第 4 页](https://arxiv.org/pdf/1704.04861#page=4) | 宽度乘子有什么作用？ | width multiplier thin network uniformly | 均匀缩小各层宽度 |
 | [YOLO 第 3 页](https://arxiv.org/pdf/1506.02640#page=3) | 作者为什么采用误差平方和？ | sum-squared error output model | 易于优化 |
 
-3 道题的中英文版本均指向预期文件页。查询 `antenna gain` 没有匹配，沿用 ResNet 检索词追问“训练的耗电量是多少？”也返回证据不足。开发中用这些题调试过，结果仅用于演示。早期测试中模型曾复述问题或把表头拼进回答。本版拒绝逐字复述，优先取完整句子。YOLO 的 220 单元窗口仍含半句，建议对照 PDF。独立的 20 题验收尚未进行。
+3 道题的中英文版本均指向预期文件页。查询 `antenna gain` 没有匹配，沿用 ResNet 检索词追问“训练的耗电量是多少？”也返回证据不足。开发中用这些题调试过，结果仅用于演示。早期测试中模型曾复述问题或把表头拼进回答。本版拒绝逐字复述，优先取完整句子。YOLO 的 220 单元窗口仍含半句，建议对照 PDF。后续 20 题结果见上文。
 
 在隔离库验证了空库建表、第三周测试库副本升级、重复导入、窄屏 390 像素、问答回看与翻页。重启恢复 7 条论文记录，删除 MobileNet 后剩 4 条，普通聊天保留，重新导入不会恢复旧问答。模型端口不可用时返回 502、记录数不变，仍可切换本地摘录。未实测 MySQL、在线付费服务或 Gradle 构建。
 
