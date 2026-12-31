@@ -21,13 +21,18 @@ async function request(path, options) {
   if (res.status === 204) return;
   if (res.status === 413) throw new Error('PDF 不能超过 12 MB。');
   const data = await res.json().catch(() => null);
-  if (!res.ok || data === null) throw new Error(data?.message || '操作失败，请检查文件或服务后重试。');
+  if (!res.ok || data === null) {
+    const error = new Error(data?.message || '操作失败，请检查文件或服务后重试。');
+    error.status = res.status;
+    throw error;
+  }
   return data;
 }
 
 async function run(message, task) {
   if (busy) return;
   busy = true;
+  $('#recover').hidden = true;
   document.body.classList.remove('open');
   const buttons = document.querySelectorAll('button:not(dialog button)');
   buttons.forEach(b => b.disabled = true);
@@ -36,7 +41,10 @@ async function run(message, task) {
   try {
     await task();
   } catch (e) {
-    notice(e instanceof TypeError ? '连接失败，请确认本地服务已启动。' : e.message, true);
+    const retry = view === 'ask' && useModel.checked && [502, 503, 504].includes(e.status);
+    $('#recover').hidden = !retry;
+    const message = e instanceof TypeError ? '连接失败，请确认本地服务已启动。' : e.message;
+    notice((e.status ? 'HTTP ' + e.status + ' · ' : '') + message, true);
   } finally {
     buttons.forEach(b => b.disabled = false);
     query.readOnly = keywords.readOnly = useModel.disabled = false;
@@ -90,7 +98,18 @@ function policy() {
     ? '提问会将问题和最多 3 段原文发送到已配置的模型服务，可能产生费用。'
     : (modelAvailable ? '当前仅在本机摘录原文。' : '本地摘录模式 · 无需密钥，不会调用模型。');
 }
-useModel.onchange = policy;
+useModel.onchange = () => {
+  $('#recover').hidden = true;
+  policy();
+};
+
+$('#recover').onclick = () => {
+  useModel.checked = false;
+  policy();
+  $('#recover').hidden = true;
+  notice('已切换到本地摘录。检查问题后点“提问”，不会请求模型。');
+  query.focus();
+};
 
 for (const button of document.querySelectorAll('[data-view]')) {
   button.onclick = () => run('', async () => {
@@ -196,24 +215,75 @@ async function lookup() {
   }
 }
 
+function exportNote(entry) {
+  const c = entry.citation;
+  const lines = [entry.question, '', '记录时间　' + new Date(entry.createdAt).toLocaleString('zh-CN'),
+    '检索词　' + (entry.keywords || entry.question), '模式　' + (entry.mode === 'model' ? '模型回答' : '本地摘录')];
+  if (entry.mode === 'model') lines.push('', '回答', entry.answer);
+  lines.push('', '原文', c.excerpt, '', c.fileName + ' · PDF 文件第 ' + c.page + ' 页',
+    '文件 SHA-256　' + c.paperId, location.origin + '/api/papers/' + c.paperId + '/pdf#page=' + c.page);
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], {type: 'text/plain;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '研读-' + c.paperId.slice(0, 8) + '-' + entry.createdAt + '.txt';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 function display(entry) {
   const card = node('article', '', 'entry');
   const model = entry.mode === 'model';
   const info = [model ? '模型回答' : '本地摘录', new Date(entry.createdAt).toLocaleString('zh-CN')];
   if (entry.keywords) info.push('检索词　' + entry.keywords);
-  card.append(node('small', info.join('　·　')), node('h3', entry.question));
+  const bar = node('div', '', 'recordTools');
+  const save = node('button', '导出笔记', 'export');
+  save.onclick = () => exportNote(entry);
+  bar.append(node('small', info.join('　·　')), save);
+  card.append(bar, node('h3', entry.question));
   if (model) card.append(node('p', entry.answer));
   const c = entry.citation;
   card.append(citationButton(c.paperId, c.fileName, c.page, node('span', c.excerpt, 'excerpt')));
   $('#results').append(card);
 }
 
+function postQuestion(path) {
+  const data = {question: query.value.trim(), keywords: keywords.value.trim(),
+    paperId: selected || null, useModel: path === '/ask' && useModel.checked};
+  return request(path, {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(data)});
+}
+
+$('#preview').onclick = () => {
+  if (!$('#paperForm').reportValidity()) return;
+  run('正在本地筛选原文…', async () => {
+    clearResult();
+    const {passages, characters} = await postQuestion('/evidence');
+    if (!passages.length) {
+      notice('证据不足。请核对论文范围、检索词或问题中的计量单位。', true);
+      return;
+    }
+    notice('本地预览 · ' + passages.length + ' 段，共 ' + characters +
+      ' 个 UTF-16 单元。未调用模型，未写入记录。提问时会重新检索。');
+    passages.forEach((c, i) => {
+      const label = '片段 ' + (i + 1) + '　' + c.fileName;
+      $('#results').append(citationButton(c.paperId, label, c.page, node('span', c.excerpt, 'excerpt')));
+    });
+  });
+};
+
+for (const input of [keywords, query]) {
+  input.addEventListener('input', () => {
+    if (view === 'ask' && !busy) {
+      clearResult();
+      $('#recover').hidden = true;
+      notice('可先预览证据，确认相关后再提问。');
+    }
+  });
+}
+
 async function ask() {
   clearResult();
-  const data = {question: query.value.trim(), keywords: keywords.value.trim(),
-    paperId: selected || null, useModel: useModel.checked};
-  const result = await request('/ask', {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify(data)});
+  const result = await postQuestion('/ask');
   notice(result.message, result.status === 'insufficient');
   if (result.entry) display(result.entry);
 }

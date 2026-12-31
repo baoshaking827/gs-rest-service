@@ -19,7 +19,7 @@
     <button id="new">＋　导入 PDF</button>
     <h2>检索范围</h2>
     <nav aria-label="选择检索范围"></nav>
-    <footer>论文库　/　v0.4.0</footer>
+    <footer>论文库　/　v1.0.0</footer>
   </aside>
   <main>
     <header>
@@ -48,8 +48,11 @@
             <button id="send">检索</button>
           </form>
           <div id="options" hidden>
-            <label for="keywords">原文检索词 <span>选填</span></label>
-            <input id="keywords" maxlength="300" placeholder="中文提问时，可填英文原词，如 width multiplier" form="paperForm">
+            <div class="retrieval">
+              <label for="keywords">原文检索词 <span>选填</span></label>
+              <input id="keywords" maxlength="300" placeholder="英文论文可填英文词，如 width multiplier" form="paperForm">
+              <button id="preview" type="button">预览证据</button>
+            </div>
             <div id="privacy">
               <label id="ai" hidden><input type="checkbox" id="useModel"> 用模型回答</label>
               <span id="policy"></span>
@@ -57,6 +60,7 @@
           </div>
         </div>
         <p id="status" role="status"></p>
+        <button id="recover" type="button" hidden>切换到本地摘录</button>
       </div>
       <div id="start">
         <svg width="160" height="118" viewBox="0 0 160 118" fill="none" stroke="#176b5a" stroke-width="2" aria-hidden="true">

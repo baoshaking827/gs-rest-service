@@ -14,7 +14,13 @@ nav button[aria-current=true]{box-shadow:inset 3px 0 #a3e9c9}
 .views [aria-pressed=true]{font-weight:bold;color:#176b5a;border-bottom-color:#198665}
 #options{margin-top:12px;font-size:14px;color:#375951}
 #options label span{color:#6a8079;font-size:12px}
-#keywords{width:min(100%,420px);margin:4px 0 4px 8px;background:white;font:inherit;
+.retrieval,.recordTools{display:flex;gap:12px;align-items:center}
+.retrieval label,#preview,.export{white-space:nowrap}
+#preview,#recover,.export{border:1px solid #bfdcd0;background:#f3faf6;color:#146451;font-size:13px;font-weight:600}
+#recover{margin:0 0 14px}
+.recordTools{justify-content:space-between}
+.export{padding:5px 10px}
+#keywords{flex:1;min-width:0;margin:4px 0;background:white;font:inherit;
   border:1px solid #cbdcd4;border-radius:9px;padding:8px 12px;outline-color:#55bda2}
 #privacy{display:flex;align-items:baseline;gap:12px;margin-top:6px}
 #useModel{accent-color:#176b5a;margin-left:0}
@@ -64,7 +70,9 @@ dialog::backdrop{background:#102e2bac}
   .views{gap:18px;margin-top:9px}
   .views button{font-size:14px}
   #privacy{gap:6px;flex-wrap:wrap}
-  #keywords{margin:4px 0 0;font-size:13px}
+  .retrieval{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+  .retrieval label{grid-column:1/-1}
+  #keywords{margin:0;font-size:13px}
   .entry{padding:14px}
   .entry .hit{padding:12px}
   #send{padding:9px 13px;white-space:nowrap}
