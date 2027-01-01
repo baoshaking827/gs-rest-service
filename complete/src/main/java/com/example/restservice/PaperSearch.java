@@ -57,7 +57,7 @@ public class PaperSearch {
     return terms;
   }
 
-  public List<Hit> search(String question, String paperId) {
+  public List<Hit> search(String owner, String question, String paperId) {
     if (question.isBlank() || question.length() > 300) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请输入 1 至 300 个字符的问题。");
     }
@@ -65,18 +65,18 @@ public class PaperSearch {
     if (query.isEmpty()) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请使用英文关键词或至少两个连续汉字。");
     }
-    if (paperId != null && papers.find(paperId).isEmpty()) {
+    if (paperId != null && papers.find(owner, paperId).isEmpty()) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "找不到这篇论文，请刷新列表。");
     }
-    return papers.candidates(query, paperId).stream().map(page -> bestHit(page, query))
+    return papers.candidates(owner, query, paperId).stream().map(page -> bestHit(page, query))
         .sorted(Comparator.comparingInt(Hit::matches).reversed().thenComparingInt(Hit::span)
             .thenComparing(Hit::fileName).thenComparing(Hit::id).thenComparingInt(Hit::page))
         .limit(8).toList();
   }
 
   // Read the same page only when a comparison may have been clipped. Never join two pages.
-  String extendRight(Hit hit, String quote, int limit) {
-    String page = papers.pageText(hit.id(), hit.page()).orElse("");
+  String extendRight(String owner, Hit hit, String quote, int limit) {
+    String page = papers.pageText(owner, hit.id(), hit.page()).orElse("");
     int start = page.indexOf(quote);
     if (start < 0 || start != page.lastIndexOf(quote)) return quote;
     int end = Math.min(page.length(), start + limit);

@@ -73,22 +73,22 @@ public class PaperQaService {
   }
 
   // Preview and inference share one preparation path. Preview never invokes a model or writes history.
-  public Preview preview(Question input) {
+  public Preview preview(String owner, Question input) {
     if (input.question() == null || input.question().isBlank() || input.question().length() > 300
         || input.keywords() != null && input.keywords().length() > 300) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "问题不能为空，问题和检索词各限 300 个字符。");
     }
     String question = input.question().strip();
     String keywords = input.keywords() == null ? "" : input.keywords().strip();
-    var hits = shortlist(keywords.isEmpty() ? question : keywords, input.paperId());
+    var hits = shortlist(owner, keywords.isEmpty() ? question : keywords, input.paperId());
     var sources = hits.stream()
-        .map(h -> new PaperAnswerRepository.Citation(h.id(), h.fileName(), h.page(), excerpt(h, question)))
+        .map(h -> new PaperAnswerRepository.Citation(h.id(), h.fileName(), h.page(), excerpt(owner, h, question)))
         .filter(c -> QuantityGuard.supportsQuestion(question, c.excerpt())).toList();
     return new Preview(sources, sources.stream().mapToInt(c -> c.excerpt().length()).sum());
   }
 
-  public Result ask(Question input) {
-    var sources = preview(input).passages();
+  public Result ask(String owner, Question input) {
+    var sources = preview(owner, input).passages();
     if (sources.isEmpty()) return INSUFFICIENT;
     String question = input.question().strip();
     String keywords = input.keywords() == null ? "" : input.keywords().strip();
@@ -106,14 +106,14 @@ public class PaperQaService {
     }
     int index = choice.source() - 1;
     var source = sources.get(index);
-    var entry = history.save(question, keywords, useModel ? "model" : "extract",
+    var entry = history.save(owner, question, keywords, useModel ? "model" : "extract",
         choice.answer(), source.paperId(), source.page(), source.excerpt());
     return new Result("ok", useModel ? "模型回答，请对照原页核实。" : "本地摘录，仅显示匹配的原文。", entry);
   }
 
   // Preserve v0.3 search ranking. Only send top-scoring pages from the leading paper.
-  private List<PaperSearch.Hit> shortlist(String query, String paperId) {
-    var hits = search.search(query, paperId);
+  private List<PaperSearch.Hit> shortlist(String owner, String query, String paperId) {
+    var hits = search.search(owner, query, paperId);
     if (hits.isEmpty()) return List.of();
     var best = hits.get(0);
     if (3 * best.matches() < 2 * PaperSearch.terms(query).size()) return List.of();
@@ -121,11 +121,11 @@ public class PaperQaService {
         .limit(MAX_PASSAGES).toList();
   }
 
-  private String excerpt(PaperSearch.Hit hit, String question) {
+  private String excerpt(String owner, PaperSearch.Hit hit, String question) {
     String text = sentence(hit);
     if (!COMPARISON.matcher(question).find() || !hasSingleFigure(text)) return text;
     // A comparison may report its second value in the next sentence. Do not change search ranking.
-    String context = search.extendRight(hit, text, MAX_LENGTH);
+    String context = search.extendRight(owner, hit, text, MAX_LENGTH);
     var next = SENTENCE_END.matcher(context);
     if (next.find(text.length())) context = context.substring(0, next.end());
     return FIGURE.matcher(context).results().limit(2).count() == 2 ? context : text;

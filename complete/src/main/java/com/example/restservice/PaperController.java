@@ -1,5 +1,6 @@
 package com.example.restservice;
 
+import java.security.Principal;
 import java.util.List;
 import java.util.Map;
 
@@ -41,61 +42,61 @@ public class PaperController {
   }
 
   @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-  public PaperService.ImportResult upload(@RequestParam MultipartFile file) {
-    return service.upload(file);
+  public PaperService.ImportResult upload(Principal user, @RequestParam MultipartFile file) {
+    return service.upload(user.getName(), file);
   }
 
   @GetMapping
-  public List<PaperRepository.Paper> list() {
-    return papers.list();
+  public List<PaperRepository.Paper> list(Principal user) {
+    return papers.list(user.getName());
   }
 
   @GetMapping("/search")
-  public List<PaperSearch.Hit> search(@RequestParam String q, @RequestParam(required = false) String paperId) {
-    return search.search(q, paperId);
+  public List<PaperSearch.Hit> search(Principal user, @RequestParam String q, @RequestParam(required = false) String paperId) {
+    return search.search(user.getName(), q, paperId);
   }
 
   @PostMapping("/evidence")
-  public PaperQaService.Preview evidence(@RequestBody PaperQaService.Question input) {
-    return qa.preview(input);
+  public PaperQaService.Preview evidence(Principal user, @RequestBody PaperQaService.Question input) {
+    return qa.preview(user.getName(), input);
   }
 
   @PostMapping("/ask")
-  public PaperQaService.Result ask(@RequestBody PaperQaService.Question input) {
-    return qa.ask(input);
+  public PaperQaService.Result ask(Principal user, @RequestBody PaperQaService.Question input) {
+    return qa.ask(user.getName(), input);
   }
 
   @GetMapping("/answers")
-  public List<PaperAnswerRepository.Entry> answers(@RequestParam(required = false) String paperId) {
-    return history.recent(paperId);
+  public List<PaperAnswerRepository.Entry> answers(Principal user, @RequestParam(required = false) String paperId) {
+    return history.recent(user.getName(), paperId);
   }
 
   @DeleteMapping("/{id}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void delete(@PathVariable String id) {
-    if (!papers.delete(id)) {
+  public void delete(Principal user, @PathVariable String id) {
+    if (!papers.delete(user.getName(), id)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "找不到这篇论文，请刷新列表。");
     }
   }
 
   @GetMapping("/{id}/pdf")
-  public ResponseEntity<byte[]> pdf(@PathVariable String id) {
+  public ResponseEntity<byte[]> pdf(Principal user, @PathVariable String id) {
     return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).cacheControl(CacheControl.noStore())
         .header("X-Content-Type-Options", "nosniff").header("Content-Disposition", "inline; filename=paper.pdf")
-        .body(service.original(id));
+        .body(service.original(user.getName(), id));
   }
 
   @GetMapping("/{id}/pages/{page}/text")
-  public ResponseEntity<Map<String, String>> pageText(@PathVariable String id, @PathVariable int page) {
-    String text = papers.pageText(id, page).orElseThrow(() ->
+  public ResponseEntity<Map<String, String>> pageText(Principal user, @PathVariable String id, @PathVariable int page) {
+    String text = papers.pageText(user.getName(), id, page).orElseThrow(() ->
         new ResponseStatusException(HttpStatus.NOT_FOUND, "找不到这张文件页，请刷新论文库。"));
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("text", text));
   }
 
   @GetMapping("/{id}/pages/{page}")
-  public ResponseEntity<byte[]> preview(@PathVariable String id, @PathVariable int page) {
+  public ResponseEntity<byte[]> preview(Principal user, @PathVariable String id, @PathVariable int page) {
     return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).cacheControl(CacheControl.noStore())
-        .body(service.preview(id, page));
+        .body(service.preview(user.getName(), id, page));
   }
 
   @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})

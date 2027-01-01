@@ -1,5 +1,6 @@
 package com.example.restservice;
 
+import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
 
@@ -39,7 +40,7 @@ public class ChatController {
   }
 
   @PostMapping("/api/chat")
-  public ChatResponse chat(@RequestBody ChatRequest request) {
+  public ChatResponse chat(Principal user, @RequestBody ChatRequest request) {
     String message = request.message();
     if (message == null || message.isBlank()) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "message 不能为空");
@@ -48,47 +49,47 @@ public class ChatController {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "message 最多 4000 个字符");
     }
     if (request.conversationId() != null) {
-      requireConversation(request.conversationId());
+      requireConversation(user.getName(), request.conversationId());
     }
     String question = message.strip();
     String answer = chatService.reply(question);
-    UUID id = history.saveTurn(request.conversationId(), question, answer);
+    UUID id = history.saveTurn(user.getName(), request.conversationId(), question, answer);
     return new ChatResponse(answer, id);
   }
 
   @GetMapping("/api/conversations")
-  public List<ConversationRepository.Conversation> recent(
+  public List<ConversationRepository.Conversation> recent(Principal user,
       @RequestParam(defaultValue = "20") int limit,
       @RequestParam(defaultValue = "0") int offset) {
     validateLimit(limit);
     if (offset < 0) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
     }
-    return history.recent(limit, offset);
+    return history.recent(user.getName(), limit, offset);
   }
 
   @GetMapping("/api/conversations/{id}/turns")
-  public List<ConversationRepository.Turn> turns(@PathVariable UUID id,
+  public List<ConversationRepository.Turn> turns(Principal user, @PathVariable UUID id,
       @RequestParam(required = false) Long before,
       @RequestParam(defaultValue = "20") int limit) {
     validateLimit(limit);
     if (before != null && before < 1) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
     }
-    requireConversation(id);
-    return history.turns(id, before == null ? Long.MAX_VALUE : before, limit);
+    requireConversation(user.getName(), id);
+    return history.turns(user.getName(), id, before == null ? Long.MAX_VALUE : before, limit);
   }
 
   @DeleteMapping("/api/conversations/{id}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void delete(@PathVariable UUID id) {
-    if (!history.delete(id)) {
+  public void delete(Principal user, @PathVariable UUID id) {
+    if (!history.delete(user.getName(), id)) {
       throw new ConversationNotFoundException();
     }
   }
 
-  private void requireConversation(UUID id) {
-    if (!history.exists(id)) {
+  private void requireConversation(String owner, UUID id) {
+    if (!history.exists(owner, id)) {
       throw new ConversationNotFoundException();
     }
   }

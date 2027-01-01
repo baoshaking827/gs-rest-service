@@ -36,7 +36,7 @@ public class PaperService {
     this.papers = papers;
   }
 
-  public ImportResult upload(MultipartFile file) {
+  public ImportResult upload(String owner, MultipartFile file) {
     String name = file.getOriginalFilename();
     if (file.isEmpty()) throw invalid("文件为空，请选择有内容的 PDF。");
     if (file.getSize() > 12 * 1024 * 1024) {
@@ -63,17 +63,17 @@ public class PaperService {
       throw invalid("文件头不符合 PDF 格式，请检查原文件。");
     }
     String id = digest(data);
-    var existing = papers.find(id);
+    var existing = papers.find(owner, id);
     if (existing.isPresent()) return new ImportResult(existing.get(), true);
 
     List<Page> pages = extract(data);
     Paper paper = new Paper(id, name, pages.size(), System.currentTimeMillis());
     try {
-      papers.save(paper, data, pages);
+      papers.save(owner, paper, data, pages);
       return new ImportResult(paper, false);
     } catch (DuplicateKeyException concurrentUpload) {
       // Only treat it as a concurrent duplicate if a complete, committed paper exists.
-      return new ImportResult(papers.find(id).orElseThrow(() -> concurrentUpload), true);
+      return new ImportResult(papers.find(owner, id).orElseThrow(() -> concurrentUpload), true);
     }
   }
 
@@ -126,13 +126,13 @@ public class PaperService {
     }
   }
 
-  public byte[] original(String id) {
-    return papers.bytes(id).orElseThrow(() ->
+  public byte[] original(String owner, String id) {
+    return papers.bytes(owner, id).orElseThrow(() ->
         new ResponseStatusException(HttpStatus.NOT_FOUND, "找不到这篇论文。"));
   }
 
-  public byte[] preview(String id, int page) {
-    try (PDDocument doc = Loader.loadPDF(original(id))) {
+  public byte[] preview(String owner, String id, int page) {
+    try (PDDocument doc = Loader.loadPDF(original(owner, id))) {
       if (page < 1 || page > doc.getNumberOfPages()) {
         throw new ResponseStatusException(HttpStatus.NOT_FOUND, "页码超出范围。");
       }

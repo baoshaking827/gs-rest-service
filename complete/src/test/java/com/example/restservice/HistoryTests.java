@@ -4,23 +4,15 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.client.RestTestClient;
-import org.springframework.transaction.annotation.Transactional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
-@AutoConfigureRestTestClient
-@Transactional
-class HistoryTests {
-  @Autowired RestTestClient client;
-  @Autowired JdbcTemplate jdbc;
+class HistoryTests extends SignedInTests {
 
   private UUID send(String message, UUID id) {
     return client.post().uri("/api/chat").contentType(MediaType.APPLICATION_JSON)

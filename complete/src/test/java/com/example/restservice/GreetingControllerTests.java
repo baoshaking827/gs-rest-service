@@ -3,18 +3,23 @@ package com.example.restservice;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 @SpringBootTest
 @ActiveProfiles("test")
-@AutoConfigureRestTestClient
+@AutoConfigureMockMvc
 public class GreetingControllerTests {
 
+  private final RestTestClient restTestClient;
+
   @Autowired
-  private RestTestClient restTestClient;
+  GreetingControllerTests(MockMvc mvc) {
+    restTestClient = RestTestClient.bindTo(mvc).build();
+  }
 
   @Test
   public void noParamGreetingShouldReturnDefaultMessage() throws Exception {

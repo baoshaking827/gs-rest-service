@@ -19,29 +19,29 @@ public class ConversationRepository {
     this.jdbc = jdbc;
   }
 
-  public boolean exists(UUID id) {
-    return jdbc.queryForObject("SELECT COUNT(*) FROM chat_conversation WHERE id = ?",
-        Integer.class, id.toString()) > 0;
+  public boolean exists(String owner, UUID id) {
+    return jdbc.queryForObject("SELECT COUNT(*) FROM chat_conversation WHERE owner_id = ? AND id = ?",
+        Integer.class, owner, id.toString()) > 0;
   }
 
   // Only hold a transaction while writing. The model call can take many seconds.
   @Transactional
-  public UUID saveTurn(UUID conversationId, String question, String answer) {
+  public UUID saveTurn(String owner, UUID conversationId, String question, String answer) {
     long now = System.currentTimeMillis();
     if (conversationId == null) {
       conversationId = UUID.randomUUID();
       int length = Math.min(40, question.codePointCount(0, question.length()));
       String title = question.substring(0, question.offsetByCodePoints(0, length));
-      jdbc.update("INSERT INTO chat_conversation (id, title, updated_at) VALUES (?, ?, ?)",
-          conversationId.toString(), title, now);
+      jdbc.update("INSERT INTO chat_conversation (owner_id, id, title, updated_at) VALUES (?, ?, ?, ?)",
+          owner, conversationId.toString(), title, now);
     } else {
       // A conversation deleted during a model call must not silently reappear.
-      if (jdbc.queryForList("SELECT id FROM chat_conversation WHERE id = ? FOR UPDATE",
-          String.class, conversationId.toString()).isEmpty()) {
+      if (jdbc.queryForList("SELECT id FROM chat_conversation WHERE owner_id = ? AND id = ? FOR UPDATE",
+          String.class, owner, conversationId.toString()).isEmpty()) {
         throw new ConversationNotFoundException();
       }
-      jdbc.update("UPDATE chat_conversation SET updated_at = ? WHERE id = ?",
-          now, conversationId.toString());
+      jdbc.update("UPDATE chat_conversation SET updated_at = ? WHERE owner_id = ? AND id = ?",
+          now, owner, conversationId.toString());
     }
     jdbc.update("""
         INSERT INTO chat_turn (conversation_id, question, answer, created_at)
@@ -50,23 +50,24 @@ public class ConversationRepository {
     return conversationId;
   }
 
-  public List<Conversation> recent(int limit, int offset) {
+  public List<Conversation> recent(String owner, int limit, int offset) {
     return jdbc.query("""
-        SELECT id, title, updated_at FROM chat_conversation
+        SELECT id, title, updated_at FROM chat_conversation WHERE owner_id = ?
         ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?
         """, (rs, n) -> new Conversation(UUID.fromString(rs.getString("id")),
-        rs.getString("title"), rs.getLong("updated_at")), limit, offset);
+        rs.getString("title"), rs.getLong("updated_at")), owner, limit, offset);
   }
 
-  public List<Turn> turns(UUID id, long before, int limit) {
+  public List<Turn> turns(String owner, UUID id, long before, int limit) {
     return jdbc.query("""
-        SELECT id, question, answer, created_at FROM chat_turn
-        WHERE conversation_id = ? AND id < ? ORDER BY id DESC LIMIT ?
+        SELECT t.id, t.question, t.answer, t.created_at FROM chat_turn t
+        JOIN chat_conversation c ON c.id = t.conversation_id
+        WHERE c.owner_id = ? AND t.conversation_id = ? AND t.id < ? ORDER BY t.id DESC LIMIT ?
         """, (rs, n) -> new Turn(rs.getLong("id"), rs.getString("question"),
-        rs.getString("answer"), rs.getLong("created_at")), id.toString(), before, limit);
+        rs.getString("answer"), rs.getLong("created_at")), owner, id.toString(), before, limit);
   }
 
-  public boolean delete(UUID id) {
-    return jdbc.update("DELETE FROM chat_conversation WHERE id = ?", id.toString()) > 0;
+  public boolean delete(String owner, UUID id) {
+    return jdbc.update("DELETE FROM chat_conversation WHERE owner_id = ? AND id = ?", owner, id.toString()) > 0;
   }
 }
