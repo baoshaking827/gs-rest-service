@@ -7,7 +7,7 @@ let busy = false;
 let ready = false;
 
 async function api(path, options) {
-  const response = await fetch('/api/' + path, { cache: 'no-store', ...options });
+  const response = await account.request('/api/' + path, { cache: 'no-store', ...options });
   if (!response.ok) {
     const errors = {
       400: '请检查消息内容，长度不能超过 4000 个字符。',
@@ -162,9 +162,9 @@ $('form').onsubmit = event => {
 
 run(async () => {
   const mode = await api('chat/mode');
-  $('#mode').textContent = mode.ai ? '在线模型' : '本地回显';
+  $('#mode').textContent = mode.ai ? '已配置模型' : '本地回显';
   $('#hint').textContent = mode.ai
-    ? '消息将发送给在线模型，调用可能产生费用。'
+    ? '消息将发送给已配置模型，调用可能产生费用。'
     : '当前只回显你输入的内容。试发一条消息，刷新后从历史记录找回它。';
   ready = true;
   await list();

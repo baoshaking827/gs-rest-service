@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>账号登录 · 研读</title>
+  <link rel="stylesheet" href="login.css">
+  <script defer src="login.js"></script>
+</head>
+<body>
+  <main>
+    <section>
+      <div class="brand"><svg width="36" height="36" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6l13 5 13-5v19l-13 4-13-4zM16 11v18M3 12l13 5 13-5M3 18l13 5 13-5"/></svg>研读</div>
+      <svg class="art" viewBox="0 0 360 235" fill="none" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="168" cy="120" r="108" fill="#20564f"/>
+        <path d="M29 195Q170 160 330 195" stroke="#87ceac" opacity=".45"/>
+        <g stroke="#103f37" stroke-width="3">
+          <path d="M65 98l111 34 119-34v69l-119 38-111-38z" fill="#8ddbb4"/>
+          <path d="M65 119l111 34 119-34m-230 21 111 34 119-34m-119-8v73" />
+          <path d="M65 98l111-32 119 32-119 35z" fill="#caf3de"/>
+          <path d="M97 86l79 23 83-23v-46l-83 21-79-21z" fill="#fffdf4"/>
+          <path d="M176 61v48M111 56l48 13m-48 2 33 10m48-10 49-14m-49 27 35-10" stroke="#569684"/>
+          <path d="M222 142l24-8v41l-13-6-11 14z" fill="#ffc772"/>
+        </g>
+        <path d="M280 20q0 23 23 23-23 0-23 23 0-23-23-23 23 0 23-23M63 41q0 11 11 11-11 0-11 11 0-11-11-11 11 0 11-11" fill="#ffca76"/>
+      </svg>
+      <h2>从问题回到原文</h2><p>在你的论文库中检索、提问，回看每条引文。</p>
+    </section>
+    <form method="post">
+      <h1>登录研读</h1>
+      <p id="intro">继续查看你的对话和论文。</p>
+      <label for="username">用户名</label>
+      <input id="username" autocomplete="username" required maxlength="32" pattern="[a-zA-Z0-9_]{3,32}" placeholder="3 至 32 位字母、数字或下划线">
+      <label for="password">密码</label>
+      <input id="password" type="password" autocomplete="current-password" required maxlength="72" placeholder="输入密码">
+      <small id="rule" hidden>至少 15 个字符，最多 72 个 UTF-8 字节。建议使用独立长口令。</small>
+      <p id="error" role="alert"></p>
+      <button id="submit">登录</button>
+      <button type="button" id="switch">没有账号？立即注册</button>
+    </form>
+  </main>
+</body>
+</html>

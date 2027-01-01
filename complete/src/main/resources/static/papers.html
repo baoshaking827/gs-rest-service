@@ -6,9 +6,10 @@
   <title>论文检索与问答 · 研读</title>
   <link rel="stylesheet" href="chat.css">
   <link rel="stylesheet" href="papers.css">
+  <script src="account.js" defer></script>
   <script src="papers.js" defer></script>
 </head>
-<body>
+<body hidden>
   <aside>
     <div class="brand">
       <svg width="34" height="34" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -19,7 +20,7 @@
     <button id="new">＋　导入 PDF</button>
     <h2>检索范围</h2>
     <nav aria-label="选择检索范围"></nav>
-    <footer>论文库　/　v1.0.0</footer>
+    <footer><div class="account"><strong id="username"></strong><button id="logout">退出登录</button></div>论文库　/　v1.1.0</footer>
   </aside>
   <main>
     <header>

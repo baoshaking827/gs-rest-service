@@ -20,7 +20,7 @@ function notice(message, error = false) {
 }
 
 async function request(path, options) {
-  const res = await fetch('/api/papers' + path, { cache: 'no-store', ...options });
+  const res = await account.request('/api/papers' + path, { cache: 'no-store', ...options });
   if (res.status === 204) return;
   if (res.status === 413) throw new Error('PDF 不能超过 12 MB。');
   const data = await res.json().catch(() => null);
@@ -374,7 +374,7 @@ $('#prev').onclick = () => showPage(activePage - 1);
 $('#next').onclick = () => showPage(activePage + 1);
 $('#close').onclick = () => dialog.close();
 run('正在打开论文库…', async () => {
-  const mode = await fetch('/api/chat/mode', {cache: 'no-store'})
+  const mode = await account.request('/api/chat/mode', {cache: 'no-store'})
     .then(res => res.json()).catch(() => null);
   modelAvailable = mode?.ai === true;
   useModel.checked = false;

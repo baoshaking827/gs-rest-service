@@ -1,0 +1,23 @@
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#f0f5f1;color:#143f37;font:15px/1.6 "Microsoft YaHei",sans-serif;padding:24px}
+main{width:min(930px,100%);display:grid;grid-template-columns:46% 54%;border-radius:24px;overflow:hidden;background:white;box-shadow:0 22px 70px #18453714}
+section{display:flex;flex-direction:column;background:#103f39;color:#f3fff7;padding:42px}
+.brand{display:flex;align-items:center;gap:12px;letter-spacing:4px;font-size:24px;font-weight:bold}
+.brand svg{color:#9de3c6}
+.art{width:100%;margin:auto 0}
+h2{margin:12px 0 0;font-size:26px}
+section p{color:#c2dfd6;margin:6px 0 0}
+form{padding:62px clamp(32px,6vw,70px);align-self:center}
+h1{font-size:30px;margin:0}
+#intro,small{color:#577068;margin:4px 0 28px}
+label{display:block;font-weight:bold;margin:16px 0 6px}
+input,button{width:100%;font:inherit;border-radius:10px;padding:12px 14px}
+input{border:1px solid #c9d8d1;color:#123e38}
+:focus-visible{outline:3px solid #70b69d;outline-offset:2px}
+button{border:0;cursor:pointer;color:#176b5a;background:none}
+#submit{background:#176b5a;color:white;font-weight:bold}
+#submit:hover{background:#11554a}
+#switch{margin-top:6px}
+#switch:hover{text-decoration:underline}
+#error{font-size:14px;color:#a63f27;min-height:24px;margin:8px 0}
+@media(max-width:720px){body{padding:14px} main{display:block;max-width:430px} section{padding:20px 26px}.art,h2,section p{display:none}form{padding:28px 24px}h1{font-size:25px}}

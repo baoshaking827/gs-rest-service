@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import secrets
 import math
 import socket
 import statistics
@@ -17,6 +18,8 @@ from pathlib import Path
 SUITE = Path(__file__).with_name("cases.json")
 LOCAL_MODEL = "http://127.0.0.1:18410/v1"
 LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+APP = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor())
+
 
 
 def digest(data):
@@ -28,7 +31,7 @@ def request(url, body=None, kind="application/json"):
         body = json.dumps(body, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(url, data=body, headers={"Content-Type": kind})
     try:
-        with LOCAL.open(req, timeout=40) as r:
+        with (LOCAL if url.startswith(LOCAL_MODEL + "/") else APP).open(req, timeout=40) as r:
             return r.status, json.load(r)
     except urllib.error.HTTPError as e:
         return e.code, json.loads(e.read())
@@ -36,7 +39,7 @@ def request(url, body=None, kind="application/json"):
 
 def checked(url, *args):
     status, data = request(url, *args)
-    if status != 200:
+    if status not in (200, 201):
         raise RuntimeError(f"{status} {url}: {data}")
     return data
 
@@ -90,6 +93,10 @@ def application(jar):
                         log.seek(0)
                         raise RuntimeError(log.read().decode(errors="replace")[-2500:])
                     try:
+                        csrf = checked(url.removesuffix("/papers") + "/auth/csrf")["token"]
+                        APP.addheaders = [("X-CSRF-TOKEN", csrf)]
+                        checked(url.removesuffix("/papers") + "/auth/register", {"username": "evaluation", "password": secrets.token_urlsafe(24)})
+                        APP.addheaders = [("X-CSRF-TOKEN", checked(url.removesuffix("/papers") + "/auth/csrf")["token"])]
                         if checked(url) != []:
                             raise ValueError("The benchmark requires a new empty library.")
                         break

@@ -53,6 +53,16 @@ class AuthenticationTests {
   }
 
   @Test
+  void anAuthenticatedReadDoesNotClearTheBrowsersCsrfCookie() {
+    var session = csrf(signed(signIn("register", name, password)));
+    var headers = session.get().uri("/api/chat/mode").exchange().expectStatus().isOk()
+        .returnResult().getResponseHeaders();
+    assertTrue(headers.getOrEmpty(HttpHeaders.SET_COOKIE).stream().noneMatch(c -> c.startsWith("READER_CSRF=")));
+    session.post().uri("/api/chat").contentType(MediaType.APPLICATION_JSON)
+        .body(Map.of("message", "hi")).exchange().expectStatus().isOk();
+  }
+
+  @Test
   void onlyPublicRoutesAreAccessibleToGuests() {
     guest.get().uri("/greeting").exchange().expectStatus().isOk();
     for (String url : new String[]{"/api/auth/me", "/api/chat/mode", "/api/conversations", "/api/papers",

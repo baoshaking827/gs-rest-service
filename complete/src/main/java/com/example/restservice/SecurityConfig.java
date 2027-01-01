@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.context.NullSecurityContextRepository;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -49,7 +49,8 @@ class SecurityConfig {
     var filter = new BearerTokenAuthenticationFilter(manager, SecurityConfig::fromCookie);
     filter.setAuthenticationEntryPoint((req, res, error) -> res.setStatus(HttpServletResponse.SC_UNAUTHORIZED));
     return http
-        .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        .sessionManagement(s -> s.disable())
+        .securityContext(c -> c.securityContextRepository(new NullSecurityContextRepository()))
         .requestCache(c -> c.disable())
         .logout(l -> l.disable())
         .csrf(c -> c.csrfTokenRepository(csrf))

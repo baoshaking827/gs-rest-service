@@ -60,3 +60,9 @@ small{display:block;font-size:12px;margin-top:10px}
 @media(max-width:720px){
   .mobileShelf{display:block;white-space:nowrap;color:#176b5a;font-size:13px}
 }
+
+body[hidden]{display:none}
+.account{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;border-top:1px solid #ffffff30;padding-top:12px;gap:4px}
+.account strong{overflow:hidden;text-overflow:ellipsis;color:white;font-size:15px}
+#logout{white-space:nowrap;padding:6px;color:#c2efdb}
+footer{padding-top:8px}
